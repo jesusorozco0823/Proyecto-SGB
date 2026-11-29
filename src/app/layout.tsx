@@ -43,7 +43,7 @@ export default async function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet" />
       </head>
-      <body nonce={nonce} className={`${poppins.variable} ${ptSans.variable} font-body antialiased overflow-x-hidden`}>
+      <body suppressHydrationWarning nonce={nonce} className={`${poppins.variable} ${ptSans.variable} font-body antialiased overflow-x-hidden`}>
         {children}
         <Toaster />
       </body>

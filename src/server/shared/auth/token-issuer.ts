@@ -6,6 +6,8 @@ export interface TokenIssuer {
   verify(token: string): Promise<{ userId: string; sessionId: string }>;
   signChallenge(userId: string, purpose: 'mfa' | 'mfa_setup'): Promise<string>;
   verifyChallenge(token: string): Promise<{ userId: string; purpose: 'mfa' | 'mfa_setup' }>;
+  signReset(userId: string, version: string): Promise<string>;
+  verifyReset(token: string): Promise<{ userId: string; version: string }>;
 }
 
 function secret() {
@@ -43,5 +45,20 @@ export const tokenIssuer: TokenIssuer = {
       throw new Error('Reto inválido');
     }
     return { userId: payload.sub, purpose: payload.kind };
+  },
+  async signReset(userId, version) {
+    return new SignJWT({ kind: 'password_reset', ver: version })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(userId)
+      .setIssuedAt()
+      .setExpirationTime('10m')
+      .sign(secret());
+  },
+  async verifyReset(token) {
+    const { payload } = await jwtVerify(token, secret());
+    if (!payload.sub || payload.kind !== 'password_reset' || typeof payload.ver !== 'string') {
+      throw new Error('Reto inválido');
+    }
+    return { userId: payload.sub, version: payload.ver };
   },
 };

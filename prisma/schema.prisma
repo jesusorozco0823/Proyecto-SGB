@@ -101,6 +101,7 @@ model User {
   sentMessages  Message[] @relation("SentMessages")
   receivedMessages Message[] @relation("ReceivedMessages")
   creditRequests CreditRequest[] @relation("CreditClient")
+  recoveryCodes  RecoveryCode[]
 }
 
 model Barber {
@@ -298,6 +299,18 @@ model DayTurn {
 
   @@unique([barberId, date, startMin])
   @@index([barberId, date, status])
+}
+
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, codeHash])
+  @@index([userId, usedAt])
 }
 
 model Session {

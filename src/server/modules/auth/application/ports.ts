@@ -13,6 +13,7 @@ export type AccountRecord = {
   totpSecret: string | null;
   totpEnabled: boolean;
   blockedAt: Date | null;
+  updatedAt: Date;
 };
 
 export interface AccountRepository {
@@ -27,6 +28,9 @@ export interface AccountRepository {
   }): Promise<AccountRecord>;
   saveTotp(id: string, secret: string, enabled: boolean): Promise<void>;
   setPassword(id: string, passwordHash: string): Promise<void>;
+  countUnusedRecoveryCodes(userId: string): Promise<number>;
+  replaceRecoveryCodes(userId: string, codeHashes: string[]): Promise<void>;
+  consumeRecoveryCode(userId: string, codeHash: string): Promise<boolean>;
 }
 
 export function toActor(account: AccountRecord): Actor {

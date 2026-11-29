@@ -6,5 +6,5 @@ import { authController } from '@/server/modules/auth';
 export const POST = apiHandler(async (request) => {
   assertRate(`mfa:ip:${clientIp(request)}`, 10, 15 * 60 * 1000);
   const result = await authController.confirmMfa(await readJson(request));
-  return jsonWithSession({ user: result.user }, result.token);
+  return jsonWithSession({ user: result.user, recoveryCodes: result.recoveryCodes ?? null }, result.token);
 });

@@ -16,6 +16,7 @@ function toRecord(user: User): AccountRecord {
     totpSecret: user.totpSecret,
     totpEnabled: user.totpEnabled,
     blockedAt: user.blockedAt,
+    updatedAt: user.updatedAt,
   };
 }
 
@@ -66,5 +67,24 @@ export class PrismaAccountRepository implements AccountRepository {
 
   async setPassword(id: string, passwordHash: string) {
     await this.db.user.update({ where: { id }, data: { passwordHash } });
+  }
+
+  async countUnusedRecoveryCodes(userId: string) {
+    return this.db.recoveryCode.count({ where: { userId, usedAt: null } });
+  }
+
+  async replaceRecoveryCodes(userId: string, codeHashes: string[]) {
+    await this.db.$transaction([
+      this.db.recoveryCode.deleteMany({ where: { userId } }),
+      this.db.recoveryCode.createMany({ data: codeHashes.map((codeHash) => ({ userId, codeHash })) }),
+    ]);
+  }
+
+  async consumeRecoveryCode(userId: string, codeHash: string) {
+    const consumed = await this.db.recoveryCode.updateMany({
+      where: { userId, codeHash, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    return consumed.count === 1;
   }
 }
