@@ -7,12 +7,14 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api-client';
-import { Loader2, LogIn } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { MfaPrompt } from '@/components/auth/mfa-prompt';
 import { RecoverPassword } from '@/components/auth/recover-password';
 import { RecoveryCodes } from '@/components/auth/recovery-codes';
+import { SiteFooter } from '@/components/site-footer';
 
 
 export default function AuthPage() {
@@ -21,7 +23,11 @@ export default function AuthPage() {
   
   // Login states
   const [documentLogin, setDocumentLogin] = useState('');
-  const [passwordLogin, setPasswordLogin] = useState('password');
+  const [passwordLogin, setPasswordLogin] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [signupError, setSignupError] = useState('');
 
   // Signup states
   const [nameSignup, setNameSignup] = useState('');
@@ -59,6 +65,11 @@ export default function AuthPage() {
   };
 
   const handleAuth = async (documentNumber: string) => {
+    if (!documentNumber.trim() || !passwordLogin) {
+      setLoginError('Escribe el documento y la contraseña.');
+      return;
+    }
+    setLoginError('');
     setIsLoading(true);
     try {
       const result = await apiClient.post<{ mfa?: string; challenge?: string; otpauthUrl?: string | null }>('/api/v1/auth/login', { documentNumber, password: passwordLogin });
@@ -69,17 +80,18 @@ export default function AuthPage() {
       }
       router.push('/dashboard');
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'No se pudo iniciar sesión.');
+      setLoginError(error instanceof Error ? error.message : 'No se pudo iniciar sesión.');
       setIsLoading(false);
     }
   };
 
   const handleRegistration = async () => {
-    if (!nameSignup || !documentSignup || !phoneSignup || !passwordSignup) {
-      alert('Por favor, completa todos los campos.');
+    if (!nameSignup.trim() || !documentSignup.trim() || !phoneSignup.trim() || !passwordSignup) {
+      setSignupError('Completa todos los campos.');
       return;
     }
 
+    setSignupError('');
     setIsLoading(true);
     try {
       await apiClient.post('/api/v1/auth/register', {
@@ -91,17 +103,18 @@ export default function AuthPage() {
       setNotice('Si los datos son válidos, ya puedes iniciar sesión con tu documento.');
       setIsLoading(false);
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'No se pudo crear la cuenta.');
+      setSignupError(error instanceof Error ? error.message : 'No se pudo crear la cuenta.');
       setIsLoading(false);
     }
   };
   
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="flex flex-1 items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-            <h1 className="text-3xl font-headline font-bold text-primary sm:text-4xl">SalonFlow</h1>
-            <p className="text-muted-foreground mt-2">El sistema de gestión premier para barberías modernas.</p>
+            <h1 className="text-3xl font-headline font-bold text-primary sm:text-4xl">SGB Barberías</h1>
+            <p className="text-muted-foreground mt-2">Citas, barberos y el día a día de la barbería.</p>
         </div>
         {notice && <p className="mb-4 text-center text-sm text-muted-foreground">{notice}</p>}
         {panel.kind === 'mfa' ? (
@@ -179,14 +192,20 @@ export default function AuthPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password-login">Contraseña</Label>
-                  <Input 
-                    id="password-login" 
-                    type="password" 
-                    value={passwordLogin}
-                    onChange={(e) => setPasswordLogin(e.target.value)}
-                    disabled={isLoading}
-                  />
+                  <div className="flex gap-2">
+                    <Input
+                      id="password-login"
+                      type={showLoginPassword ? 'text' : 'password'}
+                      value={passwordLogin}
+                      onChange={(e) => setPasswordLogin(e.target.value)}
+                      disabled={isLoading}
+                    />
+                    <Button type="button" variant="outline" className="shrink-0" aria-pressed={showLoginPassword} onClick={() => setShowLoginPassword((current) => !current)}>
+                      {showLoginPassword ? 'Ocultar' : 'Mostrar'}
+                    </Button>
+                  </div>
                 </div>
+                {loginError && <p role="alert" className="text-sm text-destructive">{loginError}</p>}
                 <div className="flex justify-end">
                   <Button type="button" variant="link" className="h-auto px-0" onClick={() => setPanel({ kind: 'recover' })}>
                     ¿Olvidaste tu contraseña?
@@ -194,15 +213,10 @@ export default function AuthPage() {
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col gap-4">
-                 <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isLoading}>
+                 <Button type="submit" className="w-full" disabled={isLoading}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Ingresar
                  </Button>
-                 <p className="text-xs text-muted-foreground text-center">O</p>
-                <Button type="button" variant="outline" className="w-full" disabled>
-                  <LogIn className="mr-2 h-4 w-4" />
-                  Iniciar sesión con Google
-                </Button>
               </CardFooter>
             </Card>
             </form>
@@ -212,7 +226,7 @@ export default function AuthPage() {
               <CardHeader>
                 <CardTitle>Crear una Cuenta</CardTitle>
                 <CardDescription>
-                  Ingresa tus datos para empezar con SalonFlow.
+                  Ingresa tus datos para crear tu cuenta.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -220,7 +234,7 @@ export default function AuthPage() {
                   <Label htmlFor="name-signup">Nombre Completo</Label>
                   <Input 
                     id="name-signup" 
-                    placeholder="John Doe" 
+                    placeholder="Ej: Ana Gómez" 
                     value={nameSignup}
                     onChange={(e) => setNameSignup(e.target.value)}
                     disabled={isLoading}
@@ -250,31 +264,39 @@ export default function AuthPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password-signup">Contraseña</Label>
-                  <Input 
-                    id="password-signup" 
-                    type="password"
-                    value={passwordSignup}
-                    onChange={(e) => setPasswordSignup(e.target.value)}
-                    disabled={isLoading}
-                  />
+                  <div className="flex gap-2">
+                    <Input
+                      id="password-signup"
+                      type={showSignupPassword ? 'text' : 'password'}
+                      value={passwordSignup}
+                      onChange={(e) => setPasswordSignup(e.target.value)}
+                      disabled={isLoading}
+                    />
+                    <Button type="button" variant="outline" className="shrink-0" aria-pressed={showSignupPassword} onClick={() => setShowSignupPassword((current) => !current)}>
+                      {showSignupPassword ? 'Ocultar' : 'Mostrar'}
+                    </Button>
+                  </div>
                 </div>
+                {signupError && <p role="alert" className="text-sm text-destructive">{signupError}</p>}
               </CardContent>
               <CardFooter className="flex flex-col gap-4">
-                <Button onClick={handleRegistration} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isLoading}>
+                <Button onClick={handleRegistration} className="w-full" disabled={isLoading}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Crear Cuenta
-                </Button>
-                 <p className="text-xs text-muted-foreground text-center">O</p>
-                <Button variant="outline" className="w-full" disabled>
-                  <LogIn className="mr-2 h-4 w-4" />
-                  Registrarse con Google
                 </Button>
               </CardFooter>
             </Card>
           </TabsContent>
         </Tabs>
         )}
+        {panel.kind === 'auth' && (
+          <p className="mt-4 text-center text-sm">
+            <Link href="/reservar" className="font-medium text-primary underline-offset-4 hover:underline">Reservar sin cuenta</Link>
+          </p>
+        )}
       </div>
+    </div>
+    <SiteFooter />
     </div>
   );
 }

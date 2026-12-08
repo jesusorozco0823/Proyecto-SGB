@@ -20,13 +20,15 @@ export default function AddAdminDialog({ isOpen, onOpenChange, onAddAdmin }: Add
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!displayName || !documentNumber || !phone || !password) {
-        alert("Por favor, completa todos los campos.");
+        setError('Completa todos los campos.');
         return;
     }
+    setError('');
 
     setIsLoading(true);
     try {
@@ -35,8 +37,9 @@ export default function AddAdminDialog({ isOpen, onOpenChange, onAddAdmin }: Add
         setDocumentNumber('');
         setPhone('');
         setPassword('');
+        onOpenChange(false);
     } catch (error) {
-        alert(error instanceof Error ? error.message : 'No se pudo crear el administrador.');
+        setError(error instanceof Error ? error.message : 'No se pudo crear el administrador.');
     } finally {
         setIsLoading(false);
     }
@@ -70,6 +73,7 @@ export default function AddAdminDialog({ isOpen, onOpenChange, onAddAdmin }: Add
                     <Input id="admin-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required disabled={isLoading} />
                 </div>
             </div>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
             <Button variant="outline" type="button" onClick={() => onOpenChange(false)} disabled={isLoading}>Cancelar</Button>
             <Button type="submit" disabled={isLoading}>

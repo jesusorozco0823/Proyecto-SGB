@@ -18,7 +18,7 @@ const ptSans = PT_Sans({
 
 export const metadata: Metadata = {
   title: 'Sistema de Gestión de Barberías',
-  description: 'El sistema de gestión premier para barberías modernas.',
+  description: 'Citas, barberos y el día a día de la barbería.',
 };
 
 export const viewport: Viewport = {
@@ -37,7 +37,7 @@ export default async function RootLayout({
   const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
-    <html lang="en" suppressHydrationWarning nonce={nonce}>
+    <html lang="es" suppressHydrationWarning nonce={nonce}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

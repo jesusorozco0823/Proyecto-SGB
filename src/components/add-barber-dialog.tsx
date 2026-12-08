@@ -31,13 +31,15 @@ export default function AddBarberDialog({ isOpen, onOpenChange, onAddBarber }: A
   const [skills, setSkills] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !skills || !documentNumber || !phone || !password) {
-        alert("Por favor, completa todos los campos obligatorios.");
+        setError('Completa todos los campos obligatorios.');
         return;
     }
+    setError('');
 
     setIsLoading(true);
     try {
@@ -55,8 +57,9 @@ export default function AddBarberDialog({ isOpen, onOpenChange, onAddBarber }: A
         setPassword('');
         setSkills('');
         setImageUrl('');
+        onOpenChange(false);
     } catch (error) {
-        alert(error instanceof Error ? error.message : 'No se pudo crear el barbero.');
+        setError(error instanceof Error ? error.message : 'No se pudo crear el barbero.');
     } finally {
         setIsLoading(false);
     }
@@ -75,23 +78,23 @@ export default function AddBarberDialog({ isOpen, onOpenChange, onAddBarber }: A
             <div className="grid gap-4 py-4">
                 <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="barber-name" className="text-right">Nombre</Label>
-                    <Input id="barber-name" value={name} onChange={(e) => setName(e.target.value)} className="col-span-3" required disabled={isLoading} />
+                    <Input id="barber-name" value={name} onChange={(e) => setName(e.target.value)} className="col-span-3" disabled={isLoading} />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="barber-doc" className="text-right">Documento</Label>
-                    <Input id="barber-doc" value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} className="col-span-3" required disabled={isLoading} />
+                    <Input id="barber-doc" value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} className="col-span-3" disabled={isLoading} />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="barber-phone" className="text-right">Celular</Label>
-                    <Input id="barber-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="col-span-3" required disabled={isLoading} />
+                    <Input id="barber-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="col-span-3" disabled={isLoading} />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="barber-password" className="text-right">Contraseña</Label>
-                    <Input id="barber-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="col-span-3" required disabled={isLoading} />
+                    <Input id="barber-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="col-span-3" disabled={isLoading} />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="barber-skills" className="text-right">Habilidades</Label>
-                    <Textarea id="barber-skills" value={skills} onChange={(e) => setSkills(e.target.value)} className="col-span-3" placeholder="Ej: Cortes Clásicos, Degradados..." required disabled={isLoading} />
+                    <Textarea id="barber-skills" value={skills} onChange={(e) => setSkills(e.target.value)} className="col-span-3" placeholder="Ej: Cortes Clásicos, Degradados..." disabled={isLoading} />
                 </div>
                 <div className="grid grid-cols-4 items-start gap-4">
                     <Label htmlFor="barber-image" className="pt-2 text-right">Foto</Label>
@@ -100,6 +103,7 @@ export default function AddBarberDialog({ isOpen, onOpenChange, onAddBarber }: A
                     </div>
                 </div>
             </div>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
                 <Button variant="outline" type="button" onClick={() => onOpenChange(false)} disabled={isLoading}>Cancelar</Button>
                 <Button type="submit" disabled={isLoading}>
