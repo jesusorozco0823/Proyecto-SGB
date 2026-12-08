@@ -27,6 +27,7 @@ export default function FeedbackDialog({ isOpen, onOpenChange, appointment, onSu
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
   const { toast } = useToast();
 
   const appointmentServices = useMemo(() => appointment.services ?? [], [appointment.services]);
@@ -70,11 +71,12 @@ export default function FeedbackDialog({ isOpen, onOpenChange, appointment, onSu
   }, [isOpen]);
 
   const handleSubmit = async () => {
+    setError('');
     setIsSubmitting(true);
     try {
       await onSubmit(rating, comment);
-    } catch (error) {
-      alert(error instanceof Error ? error.message : 'No se pudo guardar la opinión.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudo guardar la opinión.');
     } finally {
       setIsSubmitting(false);
     }
@@ -151,6 +153,7 @@ export default function FeedbackDialog({ isOpen, onOpenChange, appointment, onSu
             </div>
           )}
         </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>Cancelar</Button>
           <Button onClick={handleSubmit} disabled={rating === 0 || comment.trim() === '' || isSubmitting}>

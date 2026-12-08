@@ -1,0 +1,258 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+const client = {
+  id: 'client-1',
+  displayName: 'Ana Gómez',
+  documentNumber: '00000000',
+  role: 'client',
+  phone: '3001234567',
+  preferences: [] as string[],
+  avatarUrl: null,
+};
+
+const barberUser = {
+  id: 'barber-user',
+  displayName: 'Luis Pérez',
+  documentNumber: '22222222',
+  role: 'barber',
+  phone: '3000000000',
+  preferences: [] as string[],
+  avatarUrl: null,
+};
+
+const adminUser = {
+  id: 'admin-1',
+  displayName: 'Marta Ruiz',
+  documentNumber: '11111111',
+  role: 'admin',
+  phone: '3000000001',
+  preferences: [] as string[],
+  avatarUrl: null,
+};
+
+const barber = {
+  id: 'b1',
+  userId: 'barber-user',
+  name: 'Luis Pérez',
+  documentNumber: '',
+  phone: '',
+  skills: ['Corte'],
+  schedule: {},
+  rating: 5,
+  imageUrl: 'https://placehold.co/100x100.png',
+};
+
+const service = {
+  id: 's1',
+  name: 'Corte clásico',
+  durationMinutes: 30,
+  price: 25000,
+  description: 'Corte y peinado',
+  isSpecial: false,
+};
+
+const turn = { id: 't1', start: '09:00', end: '09:30', isExtra: false };
+
+function rejectDialogs(page: Page) {
+  page.on('dialog', (dialog) => {
+    throw new Error(`Apareció una alerta del navegador: ${dialog.message()}`);
+  });
+}
+
+async function fulfill(route: Route, body: unknown, status = 200) {
+  await route.fulfill({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
+}
+
+async function mockSession(page: Page, user: typeof client) {
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const method = route.request().method();
+    if (path.endsWith('/auth/me')) return fulfill(route, user);
+    if (path.endsWith('/messages/unread')) return fulfill(route, []);
+    if (path === '/api/v1/stats') return fulfill(route, { role: user.role, nextAppointment: null, history: [], appointmentsToday: 0, appointmentsWeek: 0, weeklyRevenue: 0 });
+    if (path === '/api/v1/appointments' && method === 'GET') return fulfill(route, []);
+    if (path === '/api/v1/appointments' && method === 'POST') return fulfill(route, { id: 'apt-new' }, 201);
+    if (path === '/api/v1/barbers') return fulfill(route, [barber]);
+    if (path === '/api/v1/barbers/b1/services') return fulfill(route, [service]);
+    if (path.startsWith('/api/v1/barbers/b1/turns')) return fulfill(route, { turns: [turn], closed: false, depositAmount: 0 });
+    if (path === '/api/v1/barbers/me/services' && method === 'GET') return fulfill(route, [service]);
+    if (path === '/api/v1/lunch-policy') return fulfill(route, { durationMinutes: 60 });
+    if (path === '/api/v1/barbers/me/open-days') return fulfill(route, { weekLoaded: false });
+    return fulfill(route, []);
+  });
+}
+
+test.beforeEach(({ page }) => {
+  rejectDialogs(page);
+});
+
+test('el inicio está en español, con el nombre del salón y errores junto al campo', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { level: 1, name: 'SGB Barberías' })).toBeVisible();
+  await expect(page.getByText('SalonFlow')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Google/ })).toHaveCount(0);
+  await expect(page.getByText('Todos los derechos reservados')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Reservar sin cuenta' })).toBeVisible();
+
+  const documentField = page.getByLabel('Número de Documento');
+  const passwordField = page.getByLabel('Contraseña');
+  await expect(passwordField).toHaveValue('');
+  const labelSize = await page.getByText('Número de Documento', { exact: true }).evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+  expect(labelSize).toBeGreaterThanOrEqual(16);
+  const fieldHeight = await documentField.evaluate((node) => node.getBoundingClientRect().height);
+  expect(fieldHeight).toBeGreaterThanOrEqual(44);
+  const buttonHeight = await page.getByRole('button', { name: 'Ingresar' }).evaluate((node) => node.getBoundingClientRect().height);
+  expect(buttonHeight).toBeGreaterThanOrEqual(44);
+
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page.locator('p[role="alert"]')).toHaveText('Escribe el documento y la contraseña.');
+
+  await passwordField.fill('clave-secreta');
+  await page.getByRole('button', { name: 'Mostrar' }).click();
+  await expect(passwordField).toHaveAttribute('type', 'text');
+  await expect(passwordField).toHaveValue('clave-secreta');
+
+  await page.route('**/api/v1/auth/login', (route) => fulfill(route, { error: { code: 'UNAUTHENTICATED', message: 'Documento o contraseña incorrectos.' } }, 401));
+  await documentField.fill('00000000');
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page.locator('p[role="alert"]')).toHaveText('Documento o contraseña incorrectos.');
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('registrarse pide los datos en español y avisa en la misma pantalla', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Registrarse' }).click();
+  await expect(page.getByPlaceholder('Ej: Ana Gómez')).toBeVisible();
+  await page.getByRole('button', { name: 'Crear Cuenta' }).click();
+  await expect(page.locator('p[role="alert"]')).toHaveText('Completa todos los campos.');
+});
+
+test('recuperar la contraseña muestra documento y celular', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '¿Olvidaste tu contraseña?' }).click();
+  await expect(page.getByRole('heading', { name: 'Recuperar contraseña' })).toBeVisible();
+  await expect(page.getByLabel('Número de documento')).toBeVisible();
+  await expect(page.getByLabel('Celular registrado')).toBeVisible();
+  await page.getByRole('button', { name: 'Volver al inicio de sesión' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'SGB Barberías' })).toBeVisible();
+});
+
+test('reservar sin cuenta aparta la cita con el abono', async ({ page }) => {
+  await page.route('**/api/v1/public/barbers', (route) => fulfill(route, [barber]));
+  await page.route('**/api/v1/public/barbers/b1/services', (route) => fulfill(route, [service]));
+  await page.route('**/api/v1/public/barbers/b1/turns**', (route) => fulfill(route, { turns: [turn], closed: false, depositAmount: 15000 }));
+  await page.route('**/api/v1/public/appointments', (route) => fulfill(route, { id: 'apt-public', depositAmount: 15000, depositStatus: 'pending' }, 201));
+
+  await page.goto('/reservar');
+  await expect(page.getByRole('heading', { name: 'Reservar sin cuenta' })).toBeVisible();
+  await expect(page.getByText('Todos los derechos reservados')).toBeVisible();
+  await page.getByRole('button', { name: /Luis Pérez/ }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: /Corte clásico/ }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: '09:00 a 09:30' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('Esta reserva pide un abono de')).toBeVisible();
+  await page.getByLabel('Nombre').fill('Ana Gómez');
+  await page.getByLabel('Número de documento').fill('99999999');
+  await page.getByLabel('Celular').fill('3001234567');
+  await page.getByRole('button', { name: 'Apartar con abono' }).click();
+  await expect(page.getByRole('heading', { name: 'Cita apartada' })).toBeVisible();
+  await expect(page.getByText(/Recuperar contraseña/)).toBeVisible();
+});
+
+test('sin abono configurado no deja apartar la cita pública', async ({ page }) => {
+  await page.route('**/api/v1/public/barbers', (route) => fulfill(route, [barber]));
+  await page.route('**/api/v1/public/barbers/b1/services', (route) => fulfill(route, [service]));
+  await page.route('**/api/v1/public/barbers/b1/turns**', (route) => fulfill(route, { turns: [turn], closed: false, depositAmount: 0 }));
+
+  await page.goto('/reservar');
+  await page.getByRole('button', { name: /Luis Pérez/ }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: /Corte clásico/ }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: '09:00 a 09:30' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('El salón no tiene un abono configurado.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apartar con abono' })).toBeDisabled();
+});
+
+test('el cliente reserva desde el panel y ve el aviso de confirmación', async ({ page }) => {
+  await mockSession(page, client);
+  await page.goto('/dashboard/book');
+  await expect(page.getByRole('heading', { name: 'Reservar una cita' })).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Reservar Cita' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: /Luis Pérez/ }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: /Corte clásico/ }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: '09:00 a 09:30' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('Luis Pérez')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirmar reserva' }).click();
+  await expect(page.getByText('Cita reservada', { exact: true })).toBeVisible();
+});
+
+test('cancelar una cita muestra el error en el cuadro, no en una alerta', async ({ page }) => {
+  const when = new Date();
+  when.setDate(when.getDate() + 1);
+  when.setHours(10, 0, 0, 0);
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const method = route.request().method();
+    if (path.endsWith('/auth/me')) return fulfill(route, client);
+    if (path.endsWith('/messages/unread')) return fulfill(route, []);
+    if (path === '/api/v1/appointments' && method === 'GET') {
+      return fulfill(route, [{
+        id: 'apt-1',
+        userId: client.id,
+        barberId: barber.id,
+        serviceIds: [service.id],
+        datetime: when.toISOString(),
+        status: 'scheduled',
+        attendance: 'pending',
+        depositStatus: 'paid',
+        depositAmount: 0,
+        barber: { id: barber.id, name: barber.name },
+        services: [{ id: service.id, name: service.name, duration: 30, price: 25000, description: service.description }],
+      }]);
+    }
+    if (path.endsWith('/cancel')) {
+      return fulfill(route, { error: { code: 'INVALID_STATE', message: 'Ya pasó el tiempo para cancelar.' } }, 409);
+    }
+    return fulfill(route, []);
+  });
+
+  await page.goto('/dashboard/appointments');
+  await page.getByRole('button', { name: 'Mañana' }).click();
+  await expect(page.getByText('Corte clásico')).toBeVisible();
+  await page.getByRole('button', { name: 'Alternar menú' }).click();
+  await page.getByRole('menuitem', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('heading', { name: 'Cancelar Cita' })).toBeVisible();
+  await page.getByLabel('Motivo de la cancelación (obligatorio)').fill('Tengo un cruce de horario');
+  await page.getByRole('button', { name: 'Sí, Cancelar Cita' }).click();
+  await expect(page.locator('p[role="alert"]')).toHaveText('Ya pasó el tiempo para cancelar.');
+  await expect(page.getByRole('heading', { name: 'Cancelar Cita' })).toBeVisible();
+});
+
+test('el barbero ve el horario y el administrador no puede guardar un barbero a medias', async ({ page }) => {
+  await mockSession(page, barberUser);
+  await page.goto('/dashboard/schedule');
+  await expect(page.getByRole('heading', { name: 'Mi horario' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Marcar un día libre' })).toBeVisible();
+
+  await page.unroute('**/api/v1/**');
+  await mockSession(page, adminUser);
+  await page.goto('/dashboard/barbers');
+  await expect(page.getByRole('heading', { name: 'Gestionar Barberos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Añadir Barbero' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Añadir Barbero' }).click();
+  await expect(page.locator('p[role="alert"]')).toHaveText('Completa todos los campos obligatorios.');
+});

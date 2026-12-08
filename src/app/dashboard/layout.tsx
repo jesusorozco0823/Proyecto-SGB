@@ -11,7 +11,7 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="loader">Loading...</div>
+        <p className="text-muted-foreground">Cargando el panel…</p>
       </div>
     );
   }

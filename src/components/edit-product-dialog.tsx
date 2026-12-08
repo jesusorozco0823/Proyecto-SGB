@@ -24,6 +24,7 @@ export default function EditProductDialog({ isOpen, onOpenChange, onUpdateProduc
   const [stock, setStock] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (product) {
@@ -38,9 +39,10 @@ export default function EditProductDialog({ isOpen, onOpenChange, onUpdateProduc
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !sku || !price || !stock || !product) {
-        alert("Por favor, completa todos los campos obligatorios.");
+        setError('Completa todos los campos obligatorios.');
         return;
     }
+    setError('');
 
     setIsLoading(true);
     try {
@@ -53,7 +55,7 @@ export default function EditProductDialog({ isOpen, onOpenChange, onUpdateProduc
             imageUrl: imageUrl || 'https://placehold.co/200x200.png',
         });
     } catch (error) {
-        alert(error instanceof Error ? error.message : 'No se pudo actualizar el producto.');
+        setError(error instanceof Error ? error.message : 'No se pudo actualizar el producto.');
     } finally {
         setIsLoading(false);
     }
@@ -93,6 +95,7 @@ export default function EditProductDialog({ isOpen, onOpenChange, onUpdateProduc
                     </div>
                 </div>
             </div>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
                 <Button variant="outline" type="button" onClick={() => onOpenChange(false)} disabled={isLoading}>Cancelar</Button>
                 <Button type="submit" disabled={isLoading}>

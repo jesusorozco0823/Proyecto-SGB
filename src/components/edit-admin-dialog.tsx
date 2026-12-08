@@ -21,6 +21,7 @@ export default function EditAdminDialog({ isOpen, onOpenChange, onUpdateAdmin, a
   const [documentNumber, setDocumentNumber] = useState('');
   const [phone, setPhone] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (admin) {
@@ -33,9 +34,10 @@ export default function EditAdminDialog({ isOpen, onOpenChange, onUpdateAdmin, a
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!displayName || !documentNumber || !phone || !admin) {
-        alert("Por favor, completa todos los campos.");
+        setError('Completa todos los campos.');
         return;
     }
+    setError('');
 
     setIsLoading(true);
     try {
@@ -46,7 +48,7 @@ export default function EditAdminDialog({ isOpen, onOpenChange, onUpdateAdmin, a
             phone,
         });
     } catch (error) {
-        alert(error instanceof Error ? error.message : 'No se pudo actualizar el administrador.');
+        setError(error instanceof Error ? error.message : 'No se pudo actualizar el administrador.');
     } finally {
         setIsLoading(false);
     }
@@ -80,6 +82,7 @@ export default function EditAdminDialog({ isOpen, onOpenChange, onUpdateAdmin, a
                     <Input id="admin-phone-edit" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required disabled={isLoading} />
                 </div>
             </div>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
             <Button variant="outline" type="button" onClick={handleClose} disabled={isLoading}>Cancelar</Button>
             <Button type="submit" disabled={isLoading}>

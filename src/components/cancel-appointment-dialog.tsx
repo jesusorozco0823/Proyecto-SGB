@@ -21,6 +21,7 @@ export default function CancelAppointmentDialog({ isOpen, onOpenChange, onSubmit
   const [suggestedReasons, setSuggestedReasons] = useState<string[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -47,11 +48,12 @@ export default function CancelAppointmentDialog({ isOpen, onOpenChange, onSubmit
 
   const handleSubmit = async () => {
     if (!reason.trim()) return;
+    setError('');
     setIsSubmitting(true);
     try {
       await onSubmit(reason);
-    } catch (error) {
-      alert(error instanceof Error ? error.message : 'No se pudo cancelar la cita.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudo cancelar la cita.');
     } finally {
       setIsSubmitting(false);
     }
@@ -107,6 +109,7 @@ export default function CancelAppointmentDialog({ isOpen, onOpenChange, onSubmit
             </div>
           </div>
         </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>No, mantener cita</Button>
           <Button variant="destructive" onClick={handleSubmit} disabled={!reason.trim() || isSubmitting}>
