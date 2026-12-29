@@ -3,22 +3,13 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { MessageSquare, Star } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import type { Appointment } from '@/lib/types';
 import { Button } from '@/components/ui/button';
+import { RatingStars } from '@/components/ui/rating-stars';
 import { useToast } from '@/hooks/use-toast';
 import FeedbackDialog from '@/components/feedback-dialog';
-
-function Stars({ rating }: { rating: number }) {
-  return (
-    <span className="flex items-center gap-1" aria-label={`${rating} de 5`}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <Star key={star} className={`h-4 w-4 ${star <= rating ? 'fill-primary text-primary' : 'text-muted-foreground'}`} />
-      ))}
-    </span>
-  );
-}
 
 export default function OpinionsPage() {
   const { toast } = useToast();
@@ -92,7 +83,7 @@ export default function OpinionsPage() {
                     {visit.barber ? ` · ${visit.barber.name}` : ''}
                   </p>
                 </div>
-                <Stars rating={visit.rating ?? 0} />
+                <RatingStars value={visit.rating ?? 0} readOnly size="sm" />
               </div>
               {visit.comment && <p className="mt-3 text-sm text-muted-foreground">{visit.comment}</p>}
             </article>

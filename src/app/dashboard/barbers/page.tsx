@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Star, PlusCircle, Phone, Fingerprint } from "lucide-react";
+import { PlusCircle, Phone, Fingerprint } from "lucide-react";
+import { RatingStars } from "@/components/ui/rating-stars";
 import Image from "next/image";
 import type { Barber } from "@/lib/types";
 import AddBarberDialog from "@/components/add-barber-dialog";
@@ -60,7 +61,7 @@ export default function BarbersPage() {
     return (
         <>
             <div className="space-y-6">
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-3xl font-bold font-headline">Gestionar Barberos</h1>
                         <p className="text-muted-foreground">Añade, edita y gestiona los perfiles y horarios de los barberos.</p>
@@ -72,7 +73,7 @@ export default function BarbersPage() {
                 </div>
 
                 <Input className="h-10 max-w-md rounded-full" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar barbero" aria-label="Buscar barbero" />
-                <div className="mx-auto w-full max-w-3xl space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {barbers.filter((barber) => !query.trim() || `${barber.name} ${barber.skills.join(' ')}`.toLowerCase().includes(query.trim().toLowerCase())).map((barber) => (
                         <Card key={barber.id} className="overflow-hidden flex flex-col">
                             <div className="relative h-48 w-full">
@@ -88,8 +89,8 @@ export default function BarbersPage() {
                                 <div className="flex justify-between items-start">
                                     <div>
                                         <CardTitle>{barber.name}</CardTitle>
-                                        <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
-                                            <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                                        <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                                            <RatingStars value={barber.rating} readOnly size="sm" />
                                             <span>{barber.rating}</span>
                                         </div>
                                     </div>

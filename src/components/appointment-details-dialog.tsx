@@ -8,8 +8,8 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
-import { Star } from 'lucide-react';
 import { formatCop } from '@/lib/money';
+import { RatingStars } from '@/components/ui/rating-stars';
 
 interface AppointmentDetailsDialogProps {
   isOpen: boolean;
@@ -80,14 +80,7 @@ export default function AppointmentDetailsDialog({ isOpen, onOpenChange, appoint
               <Separator />
               <div>
                 <h4 className="font-semibold mb-2">Tu Opinión</h4>
-                <div className="flex items-center gap-1 mb-2">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                            key={i}
-                            className={`w-5 h-5 ${i < appointment.rating! ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground'}`}
-                        />
-                    ))}
-                </div>
+                <RatingStars value={appointment.rating ?? 0} readOnly className="mb-2" />
                 <p className="text-muted-foreground italic">"{appointment.comment}"</p>
               </div>
             </>

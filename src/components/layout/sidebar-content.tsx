@@ -121,6 +121,7 @@ export default function SidebarContent({ onNavigate }: { onNavigate?: () => void
                             <Link
                                 key={href}
                                 href={href}
+                                aria-current={isActive ? 'page' : undefined}
                                 onClick={onNavigate}
                                 className={cn(
                                     "flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary",

@@ -5,8 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Star } from "lucide-react";
 import SentimentBadge from "@/components/sentiment-badge";
+import { RatingStars } from "@/components/ui/rating-stars";
 import type { Feedback } from '@/lib/types';
 import { apiClient } from '@/lib/api-client';
 
@@ -62,14 +62,7 @@ export default function FeedbackPage() {
                                             </Avatar>
                                             <div>
                                                 <CardTitle className="text-base">{user?.displayName}</CardTitle>
-                                                <div className="flex items-center gap-0.5">
-                                                    {Array.from({ length: 5 }).map((_, i) => (
-                                                        <Star
-                                                            key={i}
-                                                            className={`w-4 h-4 ${i < feedback.rating ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground'}`}
-                                                        />
-                                                    ))}
-                                                </div>
+                                                <RatingStars value={feedback.rating} readOnly size="sm" />
                                             </div>
                                         </div>
                                         <SentimentBadge feedbackText={feedback.comment} />

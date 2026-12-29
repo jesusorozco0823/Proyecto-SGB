@@ -42,7 +42,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (!active) return;
         setUser(null);
         setRole(null);
-        router.replace('/');
+        router.replace('/login');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -63,7 +63,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     void apiClient.post('/api/v1/auth/logout').finally(() => {
       setUser(null);
       setRole(null);
-      router.push('/');
+      router.push('/login');
     });
   };
 
