@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
+import { DailyTrendChart } from '@/components/daily-trend-chart';
 
 type CashCut = {
   serviceTotal: number;
@@ -134,6 +135,7 @@ export default function CashPage() {
           </CardContent>
         </Card>
       </div>
+      <DailyTrendChart description="Ingreso y citas de cada día. El ingreso suma servicios completados y pedidos pagados." />
     </div>
   );
 }

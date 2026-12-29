@@ -7,4 +7,9 @@ export class StatsController {
   forActor(actor: Actor) {
     return this.stats.forActor(actor);
   }
+
+  trend(actor: Actor, days: string | null) {
+    const parsed = days === '7' || days === '30' ? Number(days) : Number.NaN;
+    return this.stats.trend(actor, parsed);
+  }
 }

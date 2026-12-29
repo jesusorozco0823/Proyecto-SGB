@@ -1,6 +1,11 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { decimalToNumber } from '@/server/shared/database/prisma-errors';
-import type { AppointmentSummary, StatsRepository } from '@/server/modules/stats/application/ports';
+import type { AppointmentSummary, StatsRepository, TrendAppointment, TrendOrder } from '@/server/modules/stats/application/ports';
+
+function appointmentPrice(row: { barberService: { price: Prisma.Decimal } | null; services: { price: Prisma.Decimal }[] }) {
+  if (row.barberService) return decimalToNumber(row.barberService.price);
+  return row.services.reduce((inner, line) => inner + decimalToNumber(line.price), 0);
+}
 
 const summaryInclude = {
   barber: { select: { name: true } },
@@ -40,10 +45,39 @@ export class PrismaStatsRepository implements StatsRepository {
       },
       select: { barberService: { select: { price: true } }, services: { select: { price: true } } },
     });
-    return rows.reduce((sum, row) => {
-      if (row.barberService) return sum + decimalToNumber(row.barberService.price);
-      return sum + row.services.reduce((inner, line) => inner + decimalToNumber(line.price), 0);
-    }, 0);
+    return rows.reduce((sum, row) => sum + appointmentPrice(row), 0);
+  }
+
+  async listTrendAppointments(where: { from: Date; to: Date; barberUserId?: string }): Promise<TrendAppointment[]> {
+    const rows = await this.db.appointment.findMany({
+      where: {
+        startsAt: { gte: where.from, lt: where.to },
+        ...(where.barberUserId ? { barber: { userId: where.barberUserId } } : {}),
+      },
+      select: {
+        startsAt: true,
+        status: true,
+        barberService: { select: { price: true } },
+        services: { select: { price: true } },
+      },
+    });
+    return rows.map((row) => ({
+      startsAt: row.startsAt,
+      status: row.status,
+      price: appointmentPrice(row),
+    }));
+  }
+
+  async listPaidOrders(where: { from: Date; to: Date }): Promise<TrendOrder[]> {
+    const rows = await this.db.order.findMany({
+      where: {
+        status: { not: 'cancelled' },
+        paymentStatus: 'paid',
+        createdAt: { gte: where.from, lt: where.to },
+      },
+      select: { createdAt: true, total: true },
+    });
+    return rows.map((row) => ({ createdAt: row.createdAt, total: decimalToNumber(row.total) }));
   }
 
   async sumActiveOrders(where: { from: Date; to: Date }) {

@@ -7,6 +7,7 @@ import { DollarSign, Scissors } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { formatCop } from '@/lib/money';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DailyTrendChart } from '@/components/daily-trend-chart';
 
 type MonthCut = {
   completedServices: number;
@@ -51,6 +52,8 @@ export default function MonthPage() {
         <h1 className="text-3xl font-bold font-headline">Recortes de {range.label}</h1>
         <p className="text-muted-foreground">Lo que ya completaste este mes, en plata y por servicio.</p>
       </div>
+
+      <DailyTrendChart description="Tus citas y el ingreso de tus recortes completados, sin productos." />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
