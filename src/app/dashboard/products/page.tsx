@@ -88,7 +88,7 @@ export default function ProductsPage() {
             </div>
 
             <Input className="h-10 max-w-md rounded-full" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar producto" aria-label="Buscar producto" />
-            <div className="mx-auto w-full max-w-3xl space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {products.filter((item) => !query.trim() || item.name.toLowerCase().includes(query.trim().toLowerCase())).map((item) => (
                     <Card key={item.id} className="overflow-hidden flex flex-col">
                         <div className="relative h-56 w-full">

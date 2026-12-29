@@ -66,7 +66,20 @@ function receiptHtml(receipt: Receipt) {
   const summary = receipt.kind === 'order'
     ? `<p>Pago: ${escapeHtml(paymentLabel[receipt.paymentStatus ?? ''] ?? receipt.paymentStatus ?? '')}</p><p><strong>Total: ${money(receipt.total ?? 0)}</strong></p>`
     : `<p>Abono: ${money(receipt.depositAmount ?? 0)} · ${escapeHtml(labelDeposit(receipt.depositStatus ?? ''))}</p><p><strong>Total del servicio: ${money(serviceTotal)}</strong></p>`;
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Comprobante</title><style>body{font-family:sans-serif;margin:24px;color:#111}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #ddd}td:last-child{text-align:right}</style></head><body><h1>Comprobante</h1><p>Cliente: ${escapeHtml(receipt.client)}</p>${receipt.barber ? `<p>Barbero: ${escapeHtml(receipt.barber)}</p>` : ''}<p>${escapeHtml(formatReceiptWhen(receipt.when))}</p><p>Estado: ${escapeHtml(labelStatus(receipt.status))}</p><table>${lines}</table>${summary}</body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Comprobante · SGB Barberías</title><style>
+    :root{color-scheme:light}
+    body{margin:0;background:#F5F3EF;color:#2E2824;font-family:Georgia,"Times New Roman",serif}
+    main{max-width:420px;margin:32px auto;padding:28px 28px 32px;background:#fffdf9;border:1px solid #d9d0c6;border-radius:18px}
+    .brand{letter-spacing:.18em;text-transform:uppercase;font-size:11px;color:#473B33;margin:0 0 8px}
+    h1{margin:0 0 18px;font-size:28px;font-weight:600;color:#2E2824}
+    p{margin:0 0 10px;line-height:1.45}
+    .meta{color:#473B33;font-size:14px}
+    table{width:100%;border-collapse:collapse;margin:18px 0}
+    td{padding:10px 0;border-bottom:1px solid #e4dcd3;font-size:15px}
+    td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+    .sum{margin-top:8px;padding-top:12px;border-top:1px solid #473B33}
+    strong{color:#2E2824}
+  </style></head><body><main><p class="brand">SGB Barberías</p><h1>Comprobante</h1><p>Cliente: ${escapeHtml(receipt.client)}</p>${receipt.barber ? `<p>Barbero: ${escapeHtml(receipt.barber)}</p>` : ''}<p class="meta">${escapeHtml(formatReceiptWhen(receipt.when))}</p><p class="meta">Estado: ${escapeHtml(labelStatus(receipt.status))}</p><table>${lines}</table><div class="sum">${summary}</div></main></body></html>`;
 }
 
 export function printReceipt(receipt: Receipt) {

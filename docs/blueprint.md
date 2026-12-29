@@ -1,20 +1,37 @@
-# **App Name**: SalonFlow
+# **App Name**: SGB Barberías
 
 ## Core Features:
 
-- Appointment Scheduling: Streamlined appointment booking process for clients, allowing selection of barber, service, and time.
-- User Authentication: User authentication and role management (client, barber, admin) via email/password and Google login.
-- Barber Profiles: Display of barber profiles with schedules, services offered, and client reviews.
-- Inventory Management: Basic inventory management with product listing, stock levels, and pricing.
-- Sentiment Analysis: Automated feedback analysis tool, classifying client reviews as positive, negative, or neutral using a generative AI LLM. This helps quickly identify areas for improvement.
-- Appointment Notification: Display upcoming appointments
-- Client Profile: Client profile with booking history and preferences.
+- Appointment Scheduling: Clients book a barber, a service offered by that barber, and an open turn.
+- User Authentication: Document and password login, with role management for client, barber, admin, and superadmin.
+- Barber Profiles: Barber profiles with schedules, offered services, and client ratings.
+- Inventory Management: Product listing, stock levels, pricing, and low-stock alerts.
+- Sentiment Analysis: Client feedback classified as positive, negative, or neutral.
+- Admin Operations: The admin home shows today's appointments, weekly income, and low-stock alerts.
+- Client File: Admins search clients, open the file, review appointments and credit, and block or unblock an account.
+- Cash Cut: Admins review cash-cut totals and service breakdowns for a date range.
+- Salon Settings: Admins edit lunch minutes, deposit, commission, stock threshold, and holidays.
 
 ## Style Guidelines:
 
-- Primary color: Rich indigo (#4B0082) evoking sophistication and trust.
-- Background color: Very light lavender (#F0E6EF) creating a clean, modern feel.
-- Accent color: Electric purple (#BF00FF) highlighting key interactive elements and calls to action.
+- Palette: matte barbershop tones. Warm paper background, espresso primary, walnut secondary, and a soft brick destructive.
+- Light theme tokens live in `src/app/globals.css`: background `36 22% 95%`, foreground `24 12% 16%`, primary `24 16% 24%`, secondary `32 14% 90%`, accent `30 16% 86%`, destructive `8 32% 40%`.
+- Dark theme keeps the same matte family on a deep brown background.
 - Font pairing: 'Poppins' (sans-serif) for headlines, and 'PT Sans' (sans-serif) for body text.
+- Light and dark themes, with a sun and moon toggle.
 - Modern, minimalist icons for services and navigation.
-- Clean and spacious layout with clear hierarchy, optimizing user experience.
+- Clean and spacious layout with a clear hierarchy.
+
+## Panel menu:
+
+- Admin: Panel, Todas las Citas, Clientes, Crédito, Barberos, Horario, Inventario, Pedidos, Caja / Finanzas, Configuración, Opiniones, Mensajes, Recordatorios.
+- Barber: Panel, Mis Citas, Crédito, Mi Horario, Turnos disponibles, Recortes del mes, Mensajes, Recordatorios, Mi Perfil.
+- Client: Reservar Cita, Mis Citas, Crédito, Opiniones, Mensajes, Productos, Mi Perfil.
+- Superadmin: Panel, Gestionar Admins, Citas, Crédito, Bitácora, Mensajes.
+
+## Admin routes:
+
+- `/dashboard` operational home.
+- `/dashboard/clients` client search and file.
+- `/dashboard/cash` cash cut and service charts.
+- `/dashboard/settings` salon settings and holidays.

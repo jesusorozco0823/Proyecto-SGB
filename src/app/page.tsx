@@ -1,302 +1,259 @@
-
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { CalendarCheck, Scissors, Sparkles, UserRound } from "lucide-react";
+import { apiClient } from "@/lib/api-client";
+import { formatCop } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { apiClient } from '@/lib/api-client';
-import { Loader2 } from 'lucide-react';
-import { MfaPrompt } from '@/components/auth/mfa-prompt';
-import { RecoverPassword } from '@/components/auth/recover-password';
-import { RecoveryCodes } from '@/components/auth/recovery-codes';
-import { SiteFooter } from '@/components/site-footer';
+import { RatingStars } from "@/components/ui/rating-stars";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { SiteFooter } from "@/components/site-footer";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
+type PublicBarber = { id: string; name: string; skills: string[]; rating: number; imageUrl: string };
+type Offering = { id: string; name: string; durationMinutes: number; price: number; description: string | null; isSpecial: boolean };
 
-export default function AuthPage() {
-  const router = useRouter();
-  const [isLoading, setIsLoading] = useState(false);
-  
-  // Login states
-  const [documentLogin, setDocumentLogin] = useState('');
-  const [passwordLogin, setPasswordLogin] = useState('');
-  const [showLoginPassword, setShowLoginPassword] = useState(false);
-  const [showSignupPassword, setShowSignupPassword] = useState(false);
-  const [loginError, setLoginError] = useState('');
-  const [signupError, setSignupError] = useState('');
+const mockOpinions = [
+  { name: "Camila R.", rating: 5, comment: "Salí con el degradado limpio y a tiempo. El trato fue cercano y el local se siente cuidado." },
+  { name: "Andrés M.", rating: 5, comment: "Pedí arreglo de barba y me explicaron el corte antes de empezar. Volveré el próximo mes." },
+  { name: "Laura P.", rating: 4, comment: "Buen ambiente, café y una cita puntual. El acabado quedó natural, justo lo que buscaba." },
+];
 
-  // Signup states
-  const [nameSignup, setNameSignup] = useState('');
-  const [documentSignup, setDocumentSignup] = useState('');
-  const [phoneSignup, setPhoneSignup] = useState('');
-  const [passwordSignup, setPasswordSignup] = useState('');
-  const [notice, setNotice] = useState('');
-  const [panel, setPanel] = useState<
-    | { kind: 'auth' }
-    | { kind: 'mfa'; challenge: string; otpauthUrl: string | null; setup: boolean }
-    | { kind: 'recover' }
-    | { kind: 'codes'; codes: string[]; next: 'dashboard' | 'auth' }
-  >({ kind: 'auth' });
+const mockProducts = [
+  { name: "Pomada mate", detail: "Fijación media para peinar sin brillo." },
+  { name: "Aceite de barba", detail: "Suaviza y deja un aroma discreto." },
+  { name: "Aftershave", detail: "Calma la piel después del afeitado." },
+];
+
+const steps = [
+  { title: "Elige barbero y servicio", text: "Mira el equipo, la calificación y el servicio que quieres." },
+  { title: "Aparta tu turno", text: "Reserva con o sin cuenta. Si el salón pide abono, queda pendiente de confirmar." },
+  { title: "Llega a tu cita", text: "El día acordado te atienden con el tiempo del servicio que elegiste." },
+];
+
+export default function LandingPage() {
+  const [barbers, setBarbers] = useState<PublicBarber[]>([]);
+  const [servicesByBarber, setServicesByBarber] = useState<Record<string, Offering[]>>({});
+  const [loadError, setLoadError] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const raw = sessionStorage.getItem('sgb-recovery-codes');
-    if (!raw) return;
-    try {
-      const saved = JSON.parse(raw) as { codes?: string[]; next?: 'dashboard' | 'auth' };
-      if (saved.codes && saved.codes.length > 0 && (saved.next === 'dashboard' || saved.next === 'auth')) {
-        setPanel({ kind: 'codes', codes: saved.codes, next: saved.next });
-      }
-    } catch {
-      sessionStorage.removeItem('sgb-recovery-codes');
-    }
+    apiClient.get<PublicBarber[]>("/api/v1/public/barbers")
+      .then(async (rows) => {
+        setBarbers(rows);
+        const entries = await Promise.all(rows.map(async (barber) => {
+          try {
+            const services = await apiClient.get<Offering[]>(`/api/v1/public/barbers/${barber.id}/services`);
+            return [barber.id, services] as const;
+          } catch {
+            return [barber.id, []] as const;
+          }
+        }));
+        setServicesByBarber(Object.fromEntries(entries));
+      })
+      .catch((error) => {
+        setBarbers([]);
+        setLoadError(error instanceof Error ? error.message : "No se pudieron cargar los barberos.");
+      })
+      .finally(() => setLoaded(true));
   }, []);
 
-  const showCodes = (codes: string[], next: 'dashboard' | 'auth') => {
-    sessionStorage.setItem('sgb-recovery-codes', JSON.stringify({ codes, next }));
-    setPanel({ kind: 'codes', codes, next });
-  };
-
-  const finishCodes = () => {
-    sessionStorage.removeItem('sgb-recovery-codes');
-  };
-
-  const handleAuth = async (documentNumber: string) => {
-    if (!documentNumber.trim() || !passwordLogin) {
-      setLoginError('Escribe el documento y la contraseña.');
-      return;
-    }
-    setLoginError('');
-    setIsLoading(true);
-    try {
-      const result = await apiClient.post<{ mfa?: string; challenge?: string; otpauthUrl?: string | null }>('/api/v1/auth/login', { documentNumber, password: passwordLogin });
-      if (result.mfa && result.challenge) {
-        setPanel({ kind: 'mfa', challenge: result.challenge, otpauthUrl: result.otpauthUrl ?? null, setup: result.mfa === 'mfa_setup' });
-        setIsLoading(false);
-        return;
+  const services = useMemo(() => {
+    const seen = new Map<string, Offering & { barberName: string }>();
+    for (const barber of barbers) {
+      for (const service of servicesByBarber[barber.id] ?? []) {
+        if (!seen.has(service.name)) seen.set(service.name, { ...service, barberName: barber.name });
       }
-      router.push('/dashboard');
-    } catch (error) {
-      setLoginError(error instanceof Error ? error.message : 'No se pudo iniciar sesión.');
-      setIsLoading(false);
     }
-  };
+    return [...seen.values()];
+  }, [barbers, servicesByBarber]);
 
-  const handleRegistration = async () => {
-    if (!nameSignup.trim() || !documentSignup.trim() || !phoneSignup.trim() || !passwordSignup) {
-      setSignupError('Completa todos los campos.');
-      return;
-    }
-
-    setSignupError('');
-    setIsLoading(true);
-    try {
-      await apiClient.post('/api/v1/auth/register', {
-        displayName: nameSignup,
-        documentNumber: documentSignup,
-        phone: phoneSignup,
-        password: passwordSignup,
-      });
-      setNotice('Si los datos son válidos, ya puedes iniciar sesión con tu documento.');
-      setIsLoading(false);
-    } catch (error) {
-      setSignupError(error instanceof Error ? error.message : 'No se pudo crear la cuenta.');
-      setIsLoading(false);
-    }
-  };
-  
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-    <div className="flex flex-1 items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-            <h1 className="text-3xl font-headline font-bold text-primary sm:text-4xl">SGB Barberías</h1>
-            <p className="text-muted-foreground mt-2">Citas, barberos y el día a día de la barbería.</p>
+      <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <Link href="/" className="font-headline text-lg font-bold">SGB Barberías</Link>
+          <nav className="order-3 flex w-full flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground md:order-none md:w-auto">
+            <a href="#barberos" className="inline-flex min-h-11 items-center hover:text-foreground">Barberos</a>
+            <a href="#servicios" className="inline-flex min-h-11 items-center hover:text-foreground">Servicios</a>
+            <a href="#como-funciona" className="inline-flex min-h-11 items-center hover:text-foreground">Cómo funciona</a>
+            <a href="#opiniones" className="inline-flex min-h-11 items-center hover:text-foreground">Opiniones</a>
+            <a href="#productos" className="inline-flex min-h-11 items-center hover:text-foreground">Productos</a>
+          </nav>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Button asChild variant="outline">
+              <Link href="/login">Iniciar sesión</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/reservar">Reservar cita</Link>
+            </Button>
+          </div>
         </div>
-        {notice && <p className="mb-4 text-center text-sm text-muted-foreground">{notice}</p>}
-        {panel.kind === 'mfa' ? (
-          <MfaPrompt
-            challenge={panel.challenge}
-            setup={panel.setup}
-            otpauthUrl={panel.otpauthUrl}
-            onCancel={() => setPanel({ kind: 'auth' })}
-            onSuccess={(recoveryCodes) => {
-              if (recoveryCodes && recoveryCodes.length > 0) {
-                showCodes(recoveryCodes, 'dashboard');
-                return;
-              }
-              router.push('/dashboard');
-            }}
-          />
-        ) : panel.kind === 'recover' ? (
-          <RecoverPassword
-            onCancel={() => setPanel({ kind: 'auth' })}
-            onDone={() => {
-              setNotice('Contraseña actualizada. Entra con la nueva.');
-              setPanel({ kind: 'auth' });
-            }}
-            onCodes={(codes) => showCodes(codes, 'auth')}
-          />
-        ) : panel.kind === 'codes' ? (
-          <RecoveryCodes
-            codes={panel.codes}
-            description={panel.next === 'dashboard'
-              ? 'Son la otra forma de pasar el segundo factor si no tienes la aplicación. Cada uno sirve una sola vez.'
-              : 'La contraseña ya quedó actualizada. Guarda estos códigos: sirven para entrar si no tienes la aplicación.'}
-            action={panel.next === 'dashboard' ? 'Ya los guardé, entrar' : 'Ya los guardé, volver a entrar'}
-            onContinue={() => {
-              const next = panel.next;
-              finishCodes();
-              if (next === 'dashboard') {
-                router.push('/dashboard');
-                return;
-              }
-              setNotice('Contraseña actualizada. Entra con la nueva.');
-              setPanel({ kind: 'auth' });
-            }}
-          />
-        ) : (
-        <Tabs defaultValue="login" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="login">Iniciar Sesión</TabsTrigger>
-            <TabsTrigger value="signup">Registrarse</TabsTrigger>
-          </TabsList>
-          <TabsContent value="login">
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void handleAuth(documentLogin);
-              }}
-            >
-            <Card>
+      </header>
+
+      <main className="flex-1">
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 lg:grid-cols-[1.1fr_0.9fr] lg:py-20">
+          <div className="space-y-6">
+            <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Barbería de barrio, cita a tiempo</p>
+            <h1 className="font-headline text-4xl font-bold leading-tight sm:text-5xl">SGB Barberías</h1>
+            <p className="max-w-xl text-lg text-muted-foreground">Cortes, barba y el ritmo del salón en un solo lugar. Reserva tu turno y llega sabiendo quién te atiende.</p>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild>
+                <Link href="/reservar">Reservar cita</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/login">Iniciar sesión</Link>
+              </Button>
+            </div>
+          </div>
+          <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+            <Card className="mr-8 -rotate-2 shadow-lg">
               <CardHeader>
-                <CardTitle>Bienvenido de Nuevo</CardTitle>
-                <CardDescription>
-                  Ingresa tu documento para acceder a tu panel.
-                </CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base"><Scissors className="h-4 w-4" /> Corte del día</CardTitle>
+                <CardDescription>Turnos publicados por cada barbero.</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="document-login">Número de Documento</Label>
-                  <Input 
-                    id="document-login" 
-                    type="text" 
-                    placeholder="Ej: 00000000" 
-                    value={documentLogin}
-                    onChange={(e) => setDocumentLogin(e.target.value)}
-                    disabled={isLoading}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password-login">Contraseña</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="password-login"
-                      type={showLoginPassword ? 'text' : 'password'}
-                      value={passwordLogin}
-                      onChange={(e) => setPasswordLogin(e.target.value)}
-                      disabled={isLoading}
-                    />
-                    <Button type="button" variant="outline" className="shrink-0" aria-pressed={showLoginPassword} onClick={() => setShowLoginPassword((current) => !current)}>
-                      {showLoginPassword ? 'Ocultar' : 'Mostrar'}
-                    </Button>
-                  </div>
-                </div>
-                {loginError && <p role="alert" className="text-sm text-destructive">{loginError}</p>}
-                <div className="flex justify-end">
-                  <Button type="button" variant="link" className="h-auto px-0" onClick={() => setPanel({ kind: 'recover' })}>
-                    ¿Olvidaste tu contraseña?
-                  </Button>
-                </div>
-              </CardContent>
-              <CardFooter className="flex flex-col gap-4">
-                 <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Ingresar
-                 </Button>
-              </CardFooter>
             </Card>
-            </form>
-          </TabsContent>
-          <TabsContent value="signup">
-            <Card>
+            <Card className="ml-8 rotate-2 shadow-lg">
               <CardHeader>
-                <CardTitle>Crear una Cuenta</CardTitle>
-                <CardDescription>
-                  Ingresa tus datos para crear tu cuenta.
-                </CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base"><UserRound className="h-4 w-4" /> Tu barbero</CardTitle>
+                <CardDescription>Elige según estilo y calificación.</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                 <div className="space-y-2">
-                  <Label htmlFor="name-signup">Nombre Completo</Label>
-                  <Input 
-                    id="name-signup" 
-                    placeholder="Ej: Ana Gómez" 
-                    value={nameSignup}
-                    onChange={(e) => setNameSignup(e.target.value)}
-                    disabled={isLoading}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="document-signup">Número de Documento</Label>
-                  <Input 
-                    id="document-signup" 
-                    type="text" 
-                    placeholder="12345678" 
-                    value={documentSignup}
-                    onChange={(e) => setDocumentSignup(e.target.value)}
-                    disabled={isLoading}
-                  />
-                </div>
-                 <div className="space-y-2">
-                  <Label htmlFor="phone-signup">Número de Celular</Label>
-                  <Input 
-                    id="phone-signup" 
-                    type="tel" 
-                    placeholder="3001234567" 
-                    value={phoneSignup}
-                    onChange={(e) => setPhoneSignup(e.target.value)}
-                    disabled={isLoading}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password-signup">Contraseña</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="password-signup"
-                      type={showSignupPassword ? 'text' : 'password'}
-                      value={passwordSignup}
-                      onChange={(e) => setPasswordSignup(e.target.value)}
-                      disabled={isLoading}
-                    />
-                    <Button type="button" variant="outline" className="shrink-0" aria-pressed={showSignupPassword} onClick={() => setShowSignupPassword((current) => !current)}>
-                      {showSignupPassword ? 'Ocultar' : 'Mostrar'}
-                    </Button>
-                  </div>
-                </div>
-                {signupError && <p role="alert" className="text-sm text-destructive">{signupError}</p>}
-              </CardContent>
-              <CardFooter className="flex flex-col gap-4">
-                <Button onClick={handleRegistration} className="w-full" disabled={isLoading}>
-                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Crear Cuenta
-                </Button>
-              </CardFooter>
             </Card>
-          </TabsContent>
-        </Tabs>
-        )}
-        {panel.kind === 'auth' && (
-          <p className="mt-4 text-center text-sm">
-            <Link href="/reservar" className="font-medium text-primary underline-offset-4 hover:underline">Reservar sin cuenta</Link>
-          </p>
-        )}
-      </div>
-    </div>
-    <SiteFooter />
+            <Card className="mx-4 shadow-lg">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base"><CalendarCheck className="h-4 w-4" /> Cita lista</CardTitle>
+                <CardDescription>Aparta el horario y confirma el abono si el salón lo pide.</CardDescription>
+              </CardHeader>
+            </Card>
+          </div>
+        </section>
+
+        <section id="barberos" className="border-t bg-card/40 px-4 py-14">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <div>
+              <h2 className="font-headline text-3xl font-bold">Barberos</h2>
+              <p className="text-muted-foreground">El equipo publicado ahora mismo en el salón.</p>
+            </div>
+            {!loaded && <p className="text-muted-foreground">Cargando barberos…</p>}
+            {loadError && <p className="text-sm text-destructive">{loadError}</p>}
+            {loaded && !loadError && barbers.length === 0 && <p className="text-muted-foreground">Todavía no hay barberos publicados.</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {barbers.map((barber) => (
+                <Card key={barber.id} className="overflow-hidden">
+                  <div className="relative h-48 w-full bg-secondary">
+                    <Image src={barber.imageUrl} alt={barber.name} fill className="object-cover" />
+                  </div>
+                  <CardHeader>
+                    <CardTitle>{barber.name}</CardTitle>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <RatingStars value={barber.rating} readOnly size="sm" />
+                      <span>{barber.rating}</span>
+                    </div>
+                    <CardDescription>{barber.skills.slice(0, 3).join(" · ") || "Servicios del salón"}</CardDescription>
+                  </CardHeader>
+                  <CardFooter>
+                    <Button asChild className="w-full">
+                      <Link href="/reservar">Reservar con {barber.name.split(" ")[0]}</Link>
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="servicios" className="px-4 py-14">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <div>
+              <h2 className="font-headline text-3xl font-bold">Servicios</h2>
+              <p className="text-muted-foreground">Precios y duración publicados por los barberos.</p>
+            </div>
+            {loaded && services.length === 0 && <p className="text-muted-foreground">Cuando un barbero publique servicios, aparecerán aquí.</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {services.map((service) => (
+                <Card key={service.name}>
+                  <CardHeader>
+                    <CardTitle className="text-xl">{service.name}</CardTitle>
+                    <CardDescription>{service.description || "Servicio del salón"}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="text-sm text-muted-foreground">
+                    {formatCop(service.price)} · {service.durationMinutes} min
+                  </CardContent>
+                  <CardFooter>
+                    <Button asChild variant="outline" className="w-full">
+                      <Link href="/reservar">Reservar este servicio</Link>
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="como-funciona" className="border-y bg-card/40 px-4 py-14">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <h2 className="font-headline text-3xl font-bold">Cómo funciona</h2>
+            <div className="grid gap-4 md:grid-cols-3">
+              {steps.map((step, index) => (
+                <Card key={step.title}>
+                  <CardHeader>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary font-headline text-lg">{index + 1}</span>
+                    <CardTitle className="text-xl">{step.title}</CardTitle>
+                    <CardDescription>{step.text}</CardDescription>
+                  </CardHeader>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="opiniones" className="px-4 py-14">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <div>
+              <h2 className="font-headline text-3xl font-bold">Opiniones</h2>
+              <p className="text-muted-foreground">Ejemplos del tono que buscamos en cada visita. Las opiniones reales quedan en el panel.</p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              {mockOpinions.map((opinion) => (
+                <Card key={opinion.name}>
+                  <CardHeader>
+                    <CardTitle className="text-lg">{opinion.name}</CardTitle>
+                    <RatingStars value={opinion.rating} readOnly size="sm" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground">“{opinion.comment}”</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="productos" className="border-t bg-card/40 px-4 py-14">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <div>
+              <h2 className="font-headline text-3xl font-bold">Productos</h2>
+              <p className="text-muted-foreground">Una vitrina de ejemplo. El catálogo real se compra desde la cuenta de cliente.</p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              {mockProducts.map((product) => (
+                <Card key={product.name}>
+                  <CardHeader>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-primary"><Sparkles className="h-4 w-4" /></span>
+                    <CardTitle className="text-xl">{product.name}</CardTitle>
+                    <CardDescription>{product.detail}</CardDescription>
+                  </CardHeader>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
     </div>
   );
 }

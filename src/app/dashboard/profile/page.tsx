@@ -23,7 +23,7 @@ function PasswordChange() {
         try {
             await apiClient.patch('/api/v1/users/me/password', { currentPassword, newPassword });
             toast({ title: 'Contraseña actualizada', description: 'Vuelve a iniciar sesión.' });
-            window.location.href = '/';
+            window.location.href = '/login';
         } catch (error) {
             toast({ title: 'No se pudo cambiar la contraseña', description: error instanceof Error ? error.message : 'Revisa los datos.', variant: 'destructive' });
         }

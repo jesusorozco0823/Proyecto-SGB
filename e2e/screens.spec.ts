@@ -91,8 +91,22 @@ test.beforeEach(({ page }) => {
   rejectDialogs(page);
 });
 
-test('el inicio está en español, con el nombre del salón y errores junto al campo', async ({ page }) => {
+test('la portada muestra el salón y lleva a reservar o entrar', async ({ page }) => {
+  await page.route('**/api/v1/public/barbers', (route) => fulfill(route, [barber]));
+  await page.route('**/api/v1/public/barbers/b1/services', (route) => fulfill(route, [service]));
   await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { level: 1, name: 'SGB Barberías' })).toBeVisible();
+  await expect(page.getByText('SalonFlow')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Iniciar sesión' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Reservar cita' }).first()).toBeVisible();
+  await expect(page.getByText('Todos los derechos reservados')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cómo funciona' })).toBeVisible();
+  await expect(page.getByText('Luis Pérez')).toBeVisible();
+});
+
+test('el inicio de sesión está en español, con el nombre del salón y errores junto al campo', async ({ page }) => {
+  await page.goto('/login');
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await expect(page.getByRole('heading', { level: 1, name: 'SGB Barberías' })).toBeVisible();
   await expect(page.getByText('SalonFlow')).toHaveCount(0);
@@ -122,11 +136,11 @@ test('el inicio está en español, con el nombre del salón y errores junto al c
   await documentField.fill('00000000');
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await expect(page.locator('p[role="alert"]')).toHaveText('Documento o contraseña incorrectos.');
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test('registrarse pide los datos en español y avisa en la misma pantalla', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByRole('tab', { name: 'Registrarse' }).click();
   await expect(page.getByPlaceholder('Ej: Ana Gómez')).toBeVisible();
   await page.getByRole('button', { name: 'Crear Cuenta' }).click();
@@ -134,7 +148,7 @@ test('registrarse pide los datos en español y avisa en la misma pantalla', asyn
 });
 
 test('recuperar la contraseña muestra documento y celular', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByRole('button', { name: '¿Olvidaste tu contraseña?' }).click();
   await expect(page.getByRole('heading', { name: 'Recuperar contraseña' })).toBeVisible();
   await expect(page.getByLabel('Número de documento')).toBeVisible();
@@ -192,7 +206,7 @@ test('el cliente reserva desde el panel y ve el aviso de confirmación', async (
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('button', { name: /Corte clásico/ }).click();
   await page.getByRole('button', { name: 'Siguiente' }).click();
-  await page.getByRole('button', { name: '09:00 a 09:30' }).click();
+  await page.getByRole('button', { name: '09:00', exact: true }).click();
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await expect(page.getByText('Luis Pérez')).toBeVisible();
   await page.getByRole('button', { name: 'Confirmar reserva' }).click();

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { format } from 'date-fns';
 import { Calendar as CalendarIcon, Check, Scissors, User, type LucideIcon } from 'lucide-react';
 import { SiteFooter } from '@/components/site-footer';
+import { ThemeToggle } from '@/components/theme-toggle';
+import { RatingStars } from '@/components/ui/rating-stars';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -103,11 +105,14 @@ export default function PublicBookingPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <header className="flex items-center justify-between gap-3 px-4 py-4">
-        <p className="font-headline text-lg font-bold">SGB Barberías</p>
-        <Button asChild variant="outline">
-          <Link href="/">Iniciar sesión</Link>
-        </Button>
+      <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+        <Link href="/" className="font-headline text-lg font-bold">SGB Barberías</Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Button asChild variant="outline">
+            <Link href="/login">Iniciar sesión</Link>
+          </Button>
+        </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-8">
         {bookedAmount !== null ? (
@@ -118,7 +123,7 @@ export default function PublicBookingPage() {
               Para ver la cita después, entra en Recuperar contraseña con este documento y celular y elige tu clave.
             </p>
             <Button asChild>
-              <Link href="/">Ir al inicio de sesión</Link>
+              <Link href="/login">Ir al inicio de sesión</Link>
             </Button>
           </div>
         ) : (
@@ -155,6 +160,10 @@ export default function PublicBookingPage() {
                         <Avatar className="h-16 w-16"><AvatarImage src={item.imageUrl} /><AvatarFallback>{item.name.charAt(0)}</AvatarFallback></Avatar>
                         <div>
                           <p className="font-semibold">{item.name}</p>
+                          <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                            <RatingStars value={item.rating} readOnly size="sm" />
+                            <span>{item.rating}</span>
+                          </div>
                           <p className="text-sm text-muted-foreground">{item.skills.slice(0, 2).join(', ')}</p>
                         </div>
                       </div>

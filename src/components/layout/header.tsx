@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Menu, User, LogOut } from "lucide-react";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { ThemeToggle } from "@/components/theme-toggle";
 import SidebarContent from "./sidebar-content";
 
 export default function Header() {
@@ -55,6 +56,8 @@ export default function Header() {
             </h1>
         </div>
       
+      <div className="flex items-center gap-2">
+      <ThemeToggle />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="h-11 gap-2 rounded-full px-1.5">
@@ -88,6 +91,7 @@ export default function Header() {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      </div>
     </header>
   );
 }

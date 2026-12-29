@@ -9,9 +9,9 @@ import Link from 'next/link';
 import { apiClient } from "@/lib/api-client";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
 import { formatCop } from "@/lib/money";
+import { WaitlistPanel } from "@/components/waitlist-panel";
+import type { Appointment } from "@/lib/types";
 
 function money(value: number) {
     return formatCop(value);
@@ -19,6 +19,10 @@ function money(value: number) {
 
 type AdminStats = { role: 'admin'; appointmentsToday: number; weeklyRevenue: number; newClients: number; lowStock: number };
 type BarberStats = { role: 'barber'; appointmentsToday: number; appointmentsWeek: number; weeklyRevenue: number };
+
+function dayKey(value: Date) {
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+}
 type ClientStats = {
     role: 'client';
     nextAppointment: { datetime: string; barberName: string; serviceNames: string[] } | null;
@@ -27,50 +31,32 @@ type ClientStats = {
 
 function AdminDashboard() {
     const { user } = useAuth();
-    const { toast } = useToast();
     const [stats, setStats] = useState<AdminStats | null>(null);
-    const [settings, setSettings] = useState({ durationMinutes: '60', depositAmount: '0', commissionPercent: '40', lowStockThreshold: '5' });
     const [alerts, setAlerts] = useState<{ id: string; name: string; stock: number }[]>([]);
-    const [holiday, setHoliday] = useState('');
-    const [holidayReason, setHolidayReason] = useState('');
-    const [cash, setCash] = useState<string>('');
+    const [todayAppointments, setTodayAppointments] = useState<Appointment[]>([]);
 
     useEffect(() => {
         apiClient.get<AdminStats>('/api/v1/stats').then(setStats).catch(() => setStats(null));
-        apiClient.get<typeof settings>('/api/v1/salon-settings').then((policy) => setSettings({
-            durationMinutes: String(policy.durationMinutes),
-            depositAmount: String(policy.depositAmount),
-            commissionPercent: String(policy.commissionPercent),
-            lowStockThreshold: String(policy.lowStockThreshold),
-        })).catch(() => undefined);
         apiClient.get<{ id: string; name: string; stock: number }[]>('/api/v1/stock-alerts').then(setAlerts).catch(() => setAlerts([]));
+        const today = dayKey(new Date());
+        apiClient.get<Appointment[]>('/api/v1/appointments')
+            .then((rows) => setTodayAppointments(rows
+                .filter((row) => dayKey(new Date(row.datetime)) === today && row.status !== 'cancelled')
+                .sort((left, right) => +new Date(left.datetime) - +new Date(right.datetime))))
+            .catch(() => setTodayAppointments([]));
     }, []);
-
-    const saveSettings = async () => {
-        try {
-            await apiClient.put('/api/v1/salon-settings', {
-                durationMinutes: Number(settings.durationMinutes),
-                depositAmount: Number(settings.depositAmount),
-                commissionPercent: Number(settings.commissionPercent),
-                lowStockThreshold: Number(settings.lowStockThreshold),
-            });
-            toast({ title: 'Ajustes del salón guardados' });
-        } catch (error) {
-            toast({ title: 'No se pudieron guardar los ajustes', description: error instanceof Error ? error.message : 'Revisa los valores.', variant: 'destructive' });
-        }
-    };
 
     const cards = [
         { title: "Citas de Hoy", value: stats?.appointmentsToday ?? '—', icon: Calendar },
         { title: "Ingresos Semanales", value: stats ? money(stats.weeklyRevenue) : '—', icon: DollarSign },
-        { title: "Nuevos Clientes", value: stats?.newClients ?? '—', icon: Users },
         { title: "Productos con Bajo Stock", value: stats?.lowStock ?? '—', icon: Warehouse },
     ];
+
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-bold font-headline">Panel de Administrador</h1>
             <p className="text-muted-foreground">¡Bienvenido de nuevo, {user?.displayName}!</p>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 md:grid-cols-3">
                 {cards.map(stat => (
                     <Card key={stat.title}>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -85,59 +71,43 @@ function AdminDashboard() {
             </div>
             <Card>
                 <CardHeader>
+                    <CardTitle>Citas de hoy</CardTitle>
+                    <CardDescription>Agenda del día, sin las citas canceladas.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                    {todayAppointments.length === 0 && <p className="text-sm text-muted-foreground">Hoy no hay citas.</p>}
+                    {todayAppointments.map((appointment) => (
+                        <div key={appointment.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                            <span>{format(new Date(appointment.datetime), "h:mm a", { locale: es })} · {appointment.client?.displayName ?? 'Cliente'} · {appointment.services?.map((service) => service.name).join(', ') || 'Cita'}</span>
+                            <span className="text-muted-foreground">{appointment.barber?.name}</span>
+                        </div>
+                    ))}
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
                     <CardTitle>Acciones Rápidas</CardTitle>
                     <CardDescription>Gestiona tu salón de forma eficiente.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <Button asChild><Link href="/dashboard/appointments">Ver Todas las Citas</Link></Button>
+                    <Button asChild variant="secondary"><Link href="/dashboard/clients">Ver Clientes</Link></Button>
+                    <Button asChild variant="secondary"><Link href="/dashboard/cash">Abrir Caja</Link></Button>
                     <Button asChild variant="secondary"><Link href="/dashboard/inventory">Gestionar Inventario</Link></Button>
                     <Button asChild variant="secondary"><Link href="/dashboard/hours">Actualizar Horarios</Link></Button>
+                    <Button asChild variant="secondary"><Link href="/dashboard/settings">Configuración</Link></Button>
                 </CardContent>
             </Card>
+            <WaitlistPanel showBarber />
             <Card>
                 <CardHeader>
-                    <CardTitle>Ajustes del salón</CardTitle>
-                    <CardDescription>Almuerzo, abono para apartar la cita, comisión del barbero y umbral de stock.</CardDescription>
-                </CardHeader>
-                <CardContent className="grid gap-4 sm:grid-cols-2">
-                    <label className="space-y-1.5 text-sm">
-                        <span className="text-muted-foreground">Minutos de almuerzo</span>
-                        <Input type="number" min={15} max={120} aria-label="Minutos de almuerzo" value={settings.durationMinutes} onChange={(event) => setSettings({ ...settings, durationMinutes: event.target.value })} />
-                    </label>
-                    <label className="space-y-1.5 text-sm">
-                        <span className="text-muted-foreground">Abono para apartar</span>
-                        <Input type="number" min={0} aria-label="Abono para apartar la cita" value={settings.depositAmount} onChange={(event) => setSettings({ ...settings, depositAmount: event.target.value })} />
-                    </label>
-                    <label className="space-y-1.5 text-sm">
-                        <span className="text-muted-foreground">Comisión del barbero (%)</span>
-                        <Input type="number" min={0} max={100} aria-label="Comisión del barbero" value={settings.commissionPercent} onChange={(event) => setSettings({ ...settings, commissionPercent: event.target.value })} />
-                    </label>
-                    <label className="space-y-1.5 text-sm">
-                        <span className="text-muted-foreground">Stock bajo</span>
-                        <Input type="number" min={0} aria-label="Umbral de stock bajo" value={settings.lowStockThreshold} onChange={(event) => setSettings({ ...settings, lowStockThreshold: event.target.value })} />
-                    </label>
-                    <Button className="sm:col-span-2" onClick={saveSettings}>Guardar ajustes</Button>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Festivo y corte de caja</CardTitle>
+                    <CardTitle>Alertas de stock</CardTitle>
+                    <CardDescription>Productos que bajaron del umbral configurado.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                    <div className="flex flex-col gap-3 sm:flex-row">
-                        <Input type="date" value={holiday} onChange={(event) => setHoliday(event.target.value)} />
-                        <Input value={holidayReason} onChange={(event) => setHolidayReason(event.target.value)} placeholder="Motivo del festivo" />
-                        <Button variant="secondary" onClick={() => apiClient.post('/api/v1/holidays', { date: holiday, reason: holidayReason }).then(() => { setHoliday(''); setHolidayReason(''); toast({ title: 'Festivo guardado' }); }).catch((error) => toast({ title: 'No se pudo guardar el festivo', description: error instanceof Error ? error.message : 'Revisa la fecha.', variant: 'destructive' }))}>Guardar festivo</Button>
-                    </div>
-                    <Button variant="outline" onClick={() => {
-                        const today = new Date();
-                        const from = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
-                        const to = today.toISOString().slice(0, 10);
-                        apiClient.get<{ serviceTotal: number; commission: number; productTotal: number; completedServices: number }>(`/api/v1/cash-cut?from=${from}&to=${to}`).then((result) => setCash(`${result.completedServices} servicios · servicios ${money(result.serviceTotal)} · comisión ${money(result.commission)} · productos ${money(result.productTotal)}`)).catch(() => setCash('No se pudo calcular el corte.'));
-                    }}>Corte del mes</Button>
-                    {cash && <p className="text-sm text-muted-foreground">{cash}</p>}
+                    {alerts.length === 0 && <p className="text-sm text-muted-foreground">No hay alertas de stock pendientes.</p>}
                     {alerts.map((alert) => (
-                        <div key={alert.id} className="flex items-center justify-between text-sm">
+                        <div key={alert.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
                             <span>{alert.name} quedó en {alert.stock} unidades.</span>
                             <Button size="sm" variant="ghost" onClick={() => apiClient.post(`/api/v1/stock-alerts/${alert.id}`).then(() => setAlerts((current) => current.filter((item) => item.id !== alert.id)))}>Visto</Button>
                         </div>
@@ -251,6 +221,7 @@ function BarberDashboard() {
                     <Button asChild variant="outline"><Link href="/dashboard/month">Ver recortes del mes</Link></Button>
                 </CardContent>
             </Card>
+            <WaitlistPanel showBarber={false} />
         </div>
     );
 }

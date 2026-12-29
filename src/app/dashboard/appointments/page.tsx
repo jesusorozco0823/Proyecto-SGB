@@ -19,6 +19,7 @@ import CancelAppointmentDialog from '@/components/cancel-appointment-dialog';
 import { useToast } from '@/hooks/use-toast';
 import AppointmentReceiptDialog from '@/components/appointment-receipt-dialog';
 import { RepeatVisit } from '@/components/repeat-visit';
+import { WaitlistPanel } from '@/components/waitlist-panel';
 
 function dayKey(value: Date) {
     return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
@@ -195,6 +196,7 @@ export default function AppointmentsPage() {
 
     return (
         <>
+            {(role === 'admin' || role === 'barber') && <WaitlistPanel showBarber={role === 'admin'} />}
             <Card>
                 <CardHeader>
                     <CardTitle>{pageTitle}</CardTitle>

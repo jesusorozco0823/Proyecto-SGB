@@ -20,16 +20,21 @@ import {
   Clock,
   MessageCircle,
   Wallet,
+  Settings,
+  Landmark,
 } from 'lucide-react';
 
 const adminNavItems = [
   { href: '/dashboard', label: 'Panel', icon: LayoutDashboard },
   { href: '/dashboard/appointments', label: 'Todas las Citas', icon: Calendar },
+  { href: '/dashboard/clients', label: 'Clientes', icon: Users },
   { href: '/dashboard/credits', label: 'Crédito', icon: Wallet },
   { href: '/dashboard/barbers', label: 'Barberos', icon: Users },
   { href: '/dashboard/hours', label: 'Horario', icon: Clock },
   { href: '/dashboard/inventory', label: 'Inventario', icon: Warehouse },
   { href: '/dashboard/orders', label: 'Pedidos', icon: Package },
+  { href: '/dashboard/cash', label: 'Caja / Finanzas', icon: Landmark },
+  { href: '/dashboard/settings', label: 'Configuración', icon: Settings },
   { href: '/dashboard/feedback', label: 'Opiniones', icon: MessageSquare },
   { href: '/dashboard/messages', label: 'Mensajes', icon: MessageCircle },
   { href: '/dashboard/reminders', label: 'Recordatorios', icon: Clock },
@@ -121,6 +126,7 @@ export default function SidebarContent({ onNavigate }: { onNavigate?: () => void
                             <Link
                                 key={href}
                                 href={href}
+                                aria-current={isActive ? 'page' : undefined}
                                 onClick={onNavigate}
                                 className={cn(
                                     "flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary",

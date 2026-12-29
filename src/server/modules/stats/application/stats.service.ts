@@ -3,6 +3,15 @@ import { CacheTtl, cachedRead } from '@/server/shared/cache/read-cache';
 import { DomainError } from '@/server/shared/errors/domain-error';
 import { addDays, startOfLocalDay, startOfWeekMonday } from '@/server/shared/time/calendar';
 import type { StatsRepository } from '@/server/modules/stats/application/ports';
+import { assertRole } from '@/server/shared/auth/authorize';
+
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function money(value: number) {
+  return Math.round(value * 100) / 100;
+}
 
 const LOW_STOCK = 5;
 
@@ -12,6 +21,51 @@ export class StatsService {
   forActor(actor: Actor) {
     const key = actor.role === 'admin' || actor.role === 'superadmin' ? `stats:${actor.role}` : `stats:${actor.role}:${actor.id}`;
     return cachedRead(key, CacheTtl.lists, () => this.load(actor));
+  }
+
+  trend(actor: Actor, days: number) {
+    assertRole(actor, ['admin', 'barber']);
+    if (days !== 7 && days !== 30) {
+      throw new DomainError('VALIDATION', 'La tendencia solo admite 7 o 30 días.');
+    }
+    const today = localDateKey(startOfLocalDay(new Date()));
+    const key = actor.role === 'barber'
+      ? `stats:trend:barber:${actor.id}:${days}:${today}`
+      : `stats:trend:admin:${days}:${today}`;
+    return cachedRead(key, CacheTtl.lists, () => this.loadTrend(actor, days));
+  }
+
+  private async loadTrend(actor: Actor, days: 7 | 30) {
+    const today = startOfLocalDay(new Date());
+    const start = addDays(today, 1 - days);
+    const end = addDays(today, 1);
+    const barberUserId = actor.role === 'barber' ? actor.id : undefined;
+    const [appointments, orders] = await Promise.all([
+      this.stats.listTrendAppointments({ from: start, to: end, barberUserId }),
+      actor.role === 'admin' ? this.stats.listPaidOrders({ from: start, to: end }) : Promise.resolve([]),
+    ]);
+
+    const points = Array.from({ length: days }, (_, index) => {
+      const day = addDays(start, index);
+      return { date: localDateKey(day), income: 0, appointments: 0 };
+    });
+    const byDate = new Map(points.map((point) => [point.date, point]));
+
+    for (const appointment of appointments) {
+      const point = byDate.get(localDateKey(appointment.startsAt));
+      if (!point || appointment.status === 'cancelled') continue;
+      point.appointments += 1;
+      if (appointment.status === 'completed') point.income += appointment.price;
+    }
+    for (const order of orders) {
+      const point = byDate.get(localDateKey(order.createdAt));
+      if (point) point.income += order.total;
+    }
+
+    return {
+      days,
+      points: points.map((point) => ({ ...point, income: money(point.income) })),
+    };
   }
 
   private async load(actor: Actor) {

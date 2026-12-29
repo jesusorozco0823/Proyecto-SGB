@@ -6,10 +6,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Star, Wand2, Loader2 } from 'lucide-react';
+import { Wand2, Loader2 } from 'lucide-react';
 import type { Appointment } from '@/lib/types';
-import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { RatingStars } from '@/components/ui/rating-stars';
 import { suggestFeedback } from '@/ai/flows/suggest-feedback';
 import { Skeleton } from './ui/skeleton';
 
@@ -22,7 +22,6 @@ interface FeedbackDialogProps {
 
 export default function FeedbackDialog({ isOpen, onOpenChange, appointment, onSubmit }: FeedbackDialogProps) {
   const [rating, setRating] = useState(0);
-  const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
@@ -64,7 +63,6 @@ export default function FeedbackDialog({ isOpen, onOpenChange, appointment, onSu
         setRating(0);
         setComment('');
         setSuggestions([]);
-        setHoverRating(0);
       }, 300); // Delay to allow fade-out animation
       return () => clearTimeout(timer);
     }
@@ -94,23 +92,7 @@ export default function FeedbackDialog({ isOpen, onOpenChange, appointment, onSu
         <div className="space-y-4 py-4">
           <div className="space-y-2">
             <Label>Calificación (obligatoria)</Label>
-            <div className="flex items-center gap-1">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Star
-                  key={star}
-                  className={cn(
-                    "h-8 w-8 cursor-pointer transition-colors",
-                    (hoverRating >= star || rating >= star)
-                      ? "text-yellow-400 fill-yellow-400"
-                      : "text-muted-foreground",
-                    isSubmitting && "pointer-events-none opacity-50"
-                  )}
-                  onClick={() => !isSubmitting && setRating(star)}
-                  onMouseEnter={() => !isSubmitting && setHoverRating(star)}
-                  onMouseLeave={() => setHoverRating(0)}
-                />
-              ))}
-            </div>
+            <RatingStars value={rating} onChange={setRating} disabled={isSubmitting} size="lg" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="comment">Comentario (obligatorio)</Label>

@@ -16,6 +16,15 @@ test('solo el administrador entra al horario del salón', () => {
   assert.equal(canAccess('superadmin', '/dashboard/hours'), false);
 });
 
+test('solo el administrador entra a configuración, caja y clientes', () => {
+  for (const path of ['/dashboard/settings', '/dashboard/cash', '/dashboard/clients']) {
+    assert.equal(canAccess('admin', path), true);
+    assert.equal(canAccess('barber', path), false);
+    assert.equal(canAccess('client', path), false);
+    assert.equal(canAccess('superadmin', path), false);
+  }
+});
+
 test('cada rol se queda en sus módulos', () => {
   assert.equal(canAccess('client', '/dashboard/book'), true);
   assert.equal(canAccess('client', '/dashboard/barbers'), false);
