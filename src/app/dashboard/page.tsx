@@ -9,33 +9,20 @@ import Link from 'next/link';
 import { apiClient } from "@/lib/api-client";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts";
-import { useToast } from "@/hooks/use-toast";
 import { formatCop } from "@/lib/money";
+import { WaitlistPanel } from "@/components/waitlist-panel";
+import type { Appointment } from "@/lib/types";
 
 function money(value: number) {
     return formatCop(value);
 }
 
 type AdminStats = { role: 'admin'; appointmentsToday: number; weeklyRevenue: number; newClients: number; lowStock: number };
-type CashCut = {
-    serviceTotal: number;
-    commission: number;
-    productTotal: number;
-    completedServices: number;
-    services: { name: string; count: number; total: number }[];
-};
-const incomeChartConfig = {
-    servicios: { label: "Servicios", color: "hsl(var(--chart-1))" },
-    productos: { label: "Productos", color: "hsl(var(--chart-2))" },
-} satisfies ChartConfig;
-const serviceChartConfig = {
-    total: { label: "Ingresos", color: "hsl(var(--chart-3))" },
-} satisfies ChartConfig;
 type BarberStats = { role: 'barber'; appointmentsToday: number; appointmentsWeek: number; weeklyRevenue: number };
+
+function dayKey(value: Date) {
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+}
 type ClientStats = {
     role: 'client';
     nextAppointment: { datetime: string; barberName: string; serviceNames: string[] } | null;
@@ -44,202 +31,89 @@ type ClientStats = {
 
 function AdminDashboard() {
     const { user } = useAuth();
-    const { toast } = useToast();
     const [stats, setStats] = useState<AdminStats | null>(null);
-    const [settings, setSettings] = useState({ durationMinutes: '60', depositAmount: '0', commissionPercent: '40', lowStockThreshold: '5' });
     const [alerts, setAlerts] = useState<{ id: string; name: string; stock: number }[]>([]);
-    const [holiday, setHoliday] = useState('');
-    const [holidayReason, setHolidayReason] = useState('');
-    const [cash, setCash] = useState<CashCut | null>(null);
-
-    const monthRange = () => {
-        const today = new Date();
-        const from = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
-        const to = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        return { from, to };
-    };
-
-    const loadCashCut = () => {
-        const { from, to } = monthRange();
-        return apiClient.get<CashCut>(`/api/v1/cash-cut?from=${from}&to=${to}`).then(setCash).catch(() => setCash(null));
-    };
+    const [todayAppointments, setTodayAppointments] = useState<Appointment[]>([]);
 
     useEffect(() => {
         apiClient.get<AdminStats>('/api/v1/stats').then(setStats).catch(() => setStats(null));
-        apiClient.get<typeof settings>('/api/v1/salon-settings').then((policy) => setSettings({
-            durationMinutes: String(policy.durationMinutes),
-            depositAmount: String(policy.depositAmount),
-            commissionPercent: String(policy.commissionPercent),
-            lowStockThreshold: String(policy.lowStockThreshold),
-        })).catch(() => undefined);
         apiClient.get<{ id: string; name: string; stock: number }[]>('/api/v1/stock-alerts').then(setAlerts).catch(() => setAlerts([]));
-        void loadCashCut();
+        const today = dayKey(new Date());
+        apiClient.get<Appointment[]>('/api/v1/appointments')
+            .then((rows) => setTodayAppointments(rows
+                .filter((row) => dayKey(new Date(row.datetime)) === today && row.status !== 'cancelled')
+                .sort((left, right) => +new Date(left.datetime) - +new Date(right.datetime))))
+            .catch(() => setTodayAppointments([]));
     }, []);
-
-    const saveSettings = async () => {
-        try {
-            await apiClient.put('/api/v1/salon-settings', {
-                durationMinutes: Number(settings.durationMinutes),
-                depositAmount: Number(settings.depositAmount),
-                commissionPercent: Number(settings.commissionPercent),
-                lowStockThreshold: Number(settings.lowStockThreshold),
-            });
-            toast({ title: 'Ajustes del salón guardados' });
-        } catch (error) {
-            toast({ title: 'No se pudieron guardar los ajustes', description: error instanceof Error ? error.message : 'Revisa los valores.', variant: 'destructive' });
-        }
-    };
 
     const cards = [
         { title: "Citas de Hoy", value: stats?.appointmentsToday ?? '—', icon: Calendar },
         { title: "Ingresos Semanales", value: stats ? money(stats.weeklyRevenue) : '—', icon: DollarSign },
-        { title: "Nuevos Clientes", value: stats?.newClients ?? '—', icon: Users },
         { title: "Productos con Bajo Stock", value: stats?.lowStock ?? '—', icon: Warehouse },
     ];
-    const incomeData = cash ? [
-        { key: "servicios", name: "Servicios", value: cash.serviceTotal, fill: "hsl(var(--chart-1))" },
-        { key: "productos", name: "Productos", value: cash.productTotal, fill: "hsl(var(--chart-2))" },
-    ] : [];
-    const serviceData = (cash?.services ?? []).map((service) => ({ name: service.name, total: service.total, count: service.count }));
 
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-bold font-headline">Panel de Administrador</h1>
             <p className="text-muted-foreground">¡Bienvenido de nuevo, {user?.displayName}!</p>
-            <Tabs defaultValue="hoy" className="space-y-6">
-                <TabsList className="h-11 w-full justify-start sm:w-auto">
-                    <TabsTrigger value="hoy">Hoy</TabsTrigger>
-                    <TabsTrigger value="ajustes">Ajustes del salón</TabsTrigger>
-                </TabsList>
-                <TabsContent value="hoy" className="space-y-6">
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        {cards.map(stat => (
-                            <Card key={stat.title}>
-                                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                    <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
-                                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-primary"><stat.icon className="h-4 w-4" /></span>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="text-2xl font-bold">{stat.value}</div>
-                                </CardContent>
-                            </Card>
-                        ))}
-                    </div>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Acciones Rápidas</CardTitle>
-                            <CardDescription>Gestiona tu salón de forma eficiente.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <Button asChild><Link href="/dashboard/appointments">Ver Todas las Citas</Link></Button>
-                            <Button asChild variant="secondary"><Link href="/dashboard/inventory">Gestionar Inventario</Link></Button>
-                            <Button asChild variant="secondary"><Link href="/dashboard/hours">Actualizar Horarios</Link></Button>
-                        </CardContent>
-                    </Card>
-                    <div className="grid gap-4 lg:grid-cols-2">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Ingresos del mes</CardTitle>
-                                <CardDescription>Servicios completados y productos pagados, según el corte de caja.</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                {cash ? (
-                                    <>
-                                        <ChartContainer config={incomeChartConfig} className="mx-auto aspect-square h-[240px] w-full max-w-[280px]">
-                                            <PieChart>
-                                                <ChartTooltip content={<ChartTooltipContent nameKey="key" hideLabel />} />
-                                                <Pie data={incomeData} dataKey="value" nameKey="key" innerRadius={58} outerRadius={88} strokeWidth={2}>
-                                                    {incomeData.map((entry) => <Cell key={entry.key} fill={entry.fill} />)}
-                                                </Pie>
-                                            </PieChart>
-                                        </ChartContainer>
-                                        <p className="mt-3 text-sm text-muted-foreground">{cash.completedServices} servicios · servicios {money(cash.serviceTotal)} · comisión {money(cash.commission)} · productos {money(cash.productTotal)}</p>
-                                    </>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground">No se pudo cargar el corte del mes.</p>
-                                )}
-                            </CardContent>
-                        </Card>
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Servicios del mes</CardTitle>
-                                <CardDescription>Ingreso de cada servicio ya completado.</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                {serviceData.length > 0 ? (
-                                    <ChartContainer config={serviceChartConfig} className="aspect-[4/3] h-[260px] w-full min-w-0">
-                                        <BarChart data={serviceData} layout="vertical" margin={{ left: 4, right: 12, top: 8 }}>
-                                            <CartesianGrid horizontal={false} />
-                                            <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
-                                            <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={88} tick={{ fontSize: 11 }} />
-                                            <ChartTooltip content={<ChartTooltipContent />} />
-                                            <Bar dataKey="total" fill="hsl(var(--chart-3))" radius={6} />
-                                        </BarChart>
-                                    </ChartContainer>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground">{cash ? 'Este mes todavía no hay servicios completados.' : 'No se pudo cargar el desglose de servicios.'}</p>
-                                )}
-                            </CardContent>
-                        </Card>
-                    </div>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Alertas de stock</CardTitle>
-                            <CardDescription>Productos que bajaron del umbral configurado.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                            <Button variant="outline" onClick={() => void loadCashCut()}>Actualizar corte del mes</Button>
-                            {alerts.length === 0 && <p className="text-sm text-muted-foreground">No hay alertas de stock pendientes.</p>}
-                            {alerts.map((alert) => (
-                                <div key={alert.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                                    <span>{alert.name} quedó en {alert.stock} unidades.</span>
-                                    <Button size="sm" variant="ghost" onClick={() => apiClient.post(`/api/v1/stock-alerts/${alert.id}`).then(() => setAlerts((current) => current.filter((item) => item.id !== alert.id)))}>Visto</Button>
-                                </div>
-                            ))}
-                        </CardContent>
-                    </Card>
-                </TabsContent>
-                <TabsContent value="ajustes" className="space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Ajustes del salón</CardTitle>
-                            <CardDescription>Almuerzo, abono para apartar la cita, comisión del barbero y umbral de stock.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="grid gap-4 sm:grid-cols-2">
-                            <label className="space-y-1.5 text-sm">
-                                <span className="text-muted-foreground">Minutos de almuerzo</span>
-                                <Input type="number" min={15} max={120} aria-label="Minutos de almuerzo" value={settings.durationMinutes} onChange={(event) => setSettings({ ...settings, durationMinutes: event.target.value })} />
-                            </label>
-                            <label className="space-y-1.5 text-sm">
-                                <span className="text-muted-foreground">Abono para apartar</span>
-                                <Input type="number" min={0} aria-label="Abono para apartar la cita" value={settings.depositAmount} onChange={(event) => setSettings({ ...settings, depositAmount: event.target.value })} />
-                            </label>
-                            <label className="space-y-1.5 text-sm">
-                                <span className="text-muted-foreground">Comisión del barbero (%)</span>
-                                <Input type="number" min={0} max={100} aria-label="Comisión del barbero" value={settings.commissionPercent} onChange={(event) => setSettings({ ...settings, commissionPercent: event.target.value })} />
-                            </label>
-                            <label className="space-y-1.5 text-sm">
-                                <span className="text-muted-foreground">Stock bajo</span>
-                                <Input type="number" min={0} aria-label="Umbral de stock bajo" value={settings.lowStockThreshold} onChange={(event) => setSettings({ ...settings, lowStockThreshold: event.target.value })} />
-                            </label>
-                            <Button className="sm:col-span-2" onClick={saveSettings}>Guardar ajustes</Button>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Festivo</CardTitle>
-                            <CardDescription>Marca un día cerrado para que no se ofrezcan turnos.</CardDescription>
+            <div className="grid gap-4 md:grid-cols-3">
+                {cards.map(stat => (
+                    <Card key={stat.title}>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-primary"><stat.icon className="h-4 w-4" /></span>
                         </CardHeader>
                         <CardContent>
-                            <div className="flex flex-col gap-3 sm:flex-row">
-                                <Input type="date" value={holiday} onChange={(event) => setHoliday(event.target.value)} />
-                                <Input value={holidayReason} onChange={(event) => setHolidayReason(event.target.value)} placeholder="Motivo del festivo" />
-                                <Button variant="secondary" onClick={() => apiClient.post('/api/v1/holidays', { date: holiday, reason: holidayReason }).then(() => { setHoliday(''); setHolidayReason(''); toast({ title: 'Festivo guardado' }); }).catch((error) => toast({ title: 'No se pudo guardar el festivo', description: error instanceof Error ? error.message : 'Revisa la fecha.', variant: 'destructive' }))}>Guardar festivo</Button>
-                            </div>
+                            <div className="text-2xl font-bold">{stat.value}</div>
                         </CardContent>
                     </Card>
-                </TabsContent>
-            </Tabs>
+                ))}
+            </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Citas de hoy</CardTitle>
+                    <CardDescription>Agenda del día, sin las citas canceladas.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                    {todayAppointments.length === 0 && <p className="text-sm text-muted-foreground">Hoy no hay citas.</p>}
+                    {todayAppointments.map((appointment) => (
+                        <div key={appointment.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                            <span>{format(new Date(appointment.datetime), "h:mm a", { locale: es })} · {appointment.client?.displayName ?? 'Cliente'} · {appointment.services?.map((service) => service.name).join(', ') || 'Cita'}</span>
+                            <span className="text-muted-foreground">{appointment.barber?.name}</span>
+                        </div>
+                    ))}
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Acciones Rápidas</CardTitle>
+                    <CardDescription>Gestiona tu salón de forma eficiente.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Button asChild><Link href="/dashboard/appointments">Ver Todas las Citas</Link></Button>
+                    <Button asChild variant="secondary"><Link href="/dashboard/clients">Ver Clientes</Link></Button>
+                    <Button asChild variant="secondary"><Link href="/dashboard/cash">Abrir Caja</Link></Button>
+                    <Button asChild variant="secondary"><Link href="/dashboard/inventory">Gestionar Inventario</Link></Button>
+                    <Button asChild variant="secondary"><Link href="/dashboard/hours">Actualizar Horarios</Link></Button>
+                    <Button asChild variant="secondary"><Link href="/dashboard/settings">Configuración</Link></Button>
+                </CardContent>
+            </Card>
+            <WaitlistPanel showBarber />
+            <Card>
+                <CardHeader>
+                    <CardTitle>Alertas de stock</CardTitle>
+                    <CardDescription>Productos que bajaron del umbral configurado.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                    {alerts.length === 0 && <p className="text-sm text-muted-foreground">No hay alertas de stock pendientes.</p>}
+                    {alerts.map((alert) => (
+                        <div key={alert.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                            <span>{alert.name} quedó en {alert.stock} unidades.</span>
+                            <Button size="sm" variant="ghost" onClick={() => apiClient.post(`/api/v1/stock-alerts/${alert.id}`).then(() => setAlerts((current) => current.filter((item) => item.id !== alert.id)))}>Visto</Button>
+                        </div>
+                    ))}
+                </CardContent>
+            </Card>
         </div>
     );
 }
@@ -347,6 +221,7 @@ function BarberDashboard() {
                     <Button asChild variant="outline"><Link href="/dashboard/month">Ver recortes del mes</Link></Button>
                 </CardContent>
             </Card>
+            <WaitlistPanel showBarber={false} />
         </div>
     );
 }

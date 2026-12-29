@@ -126,6 +126,62 @@ export class SalonService {
     return { ok: true };
   }
 
+  async listWaitlist(actor: Actor) {
+    assertRole(actor, ['admin', 'barber']);
+    const own = actor.role === 'barber' ? await this.ownBarber(actor) : null;
+    const rows = await this.db.waitlistEntry.findMany({
+      where: own ? { barberId: own.id } : {},
+      include: { user: true, barber: true, service: true },
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+      take: 100,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      date: row.date.toISOString().slice(0, 10),
+      status: row.status,
+      createdAt: row.createdAt.toISOString(),
+      clientName: row.user.displayName,
+      clientPhone: row.user.phone,
+      barberName: row.barber.name,
+      serviceName: row.service.name,
+    }));
+  }
+
+  async searchClients(actor: Actor, query: string) {
+    assertRole(actor, ['admin']);
+    const q = query.trim();
+    const rows = await this.db.user.findMany({
+      where: {
+        role: 'client',
+        ...(q
+          ? {
+              OR: [
+                { displayName: { contains: q, mode: 'insensitive' } },
+                { documentNumber: { contains: q } },
+                { phone: { contains: q } },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        displayName: true,
+        documentNumber: true,
+        phone: true,
+        blockedAt: true,
+      },
+      orderBy: { displayName: 'asc' },
+      take: 40,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      displayName: row.displayName,
+      documentNumber: row.documentNumber,
+      phone: row.phone,
+      blocked: Boolean(row.blockedAt),
+    }));
+  }
+
   async reminders(actor: Actor, date: string) {
     assertRole(actor, ['admin', 'barber']);
     const day = calendarDate(date);

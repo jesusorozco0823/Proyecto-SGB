@@ -49,6 +49,15 @@ export class SalonController {
     return this.salon.joinWaitlist(actor, data);
   }
 
+  listWaitlist(actor: Actor) {
+    return this.salon.listWaitlist(actor);
+  }
+
+  searchClients(actor: Actor, query: string | null) {
+    const q = z.string().trim().max(80).parse(query ?? '');
+    return this.salon.searchClients(actor, q);
+  }
+
   reminders(actor: Actor, date: string | null) {
     return this.salon.reminders(actor, dateSchema.parse(date));
   }

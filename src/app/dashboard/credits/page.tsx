@@ -47,7 +47,7 @@ const statusView: Record<CreditStatus, { tone: StatusTone; label: string }> = {
 };
 
 function kindLabel(kind: Kind) {
-  return kind === 'prepaid' ? 'Por adelantado' : 'Paga después';
+  return kind === 'prepaid' ? 'Paquete / Tiquetera' : 'Fiado / Saldo a favor';
 }
 
 function remaining(credit: Credit) {
@@ -147,8 +147,8 @@ export default function CreditsPage() {
             </div>
             <p className="text-sm text-muted-foreground">Tipo</p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant={kind === 'owed' ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setKind('owed')}>Pagar después</Button>
-              <Button type="button" variant={kind === 'prepaid' ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setKind('prepaid')}>Por adelantado</Button>
+              <Button type="button" variant={kind === 'owed' ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setKind('owed')}>Fiado / Saldo a favor</Button>
+              <Button type="button" variant={kind === 'prepaid' ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setKind('prepaid')}>Paquete / Tiquetera</Button>
             </div>
             <p className="text-sm text-muted-foreground">
               {kind === 'prepaid'
@@ -189,8 +189,8 @@ export default function CreditsPage() {
                 {(role === 'admin' || role === 'superadmin') && credit.status === 'pending_admin' && (
                   <div className="mt-3 space-y-3 border-t pt-3">
                     <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant={draft.kind === 'owed' ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setDrafts((current) => ({ ...current, [credit.id]: { ...draft, kind: 'owed' } }))}>Pagar después</Button>
-                      <Button type="button" variant={draft.kind === 'prepaid' ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setDrafts((current) => ({ ...current, [credit.id]: { ...draft, kind: 'prepaid' } }))}>Por adelantado</Button>
+                      <Button type="button" variant={draft.kind === 'owed' ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setDrafts((current) => ({ ...current, [credit.id]: { ...draft, kind: 'owed' } }))}>Fiado / Saldo a favor</Button>
+                      <Button type="button" variant={draft.kind === 'prepaid' ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setDrafts((current) => ({ ...current, [credit.id]: { ...draft, kind: 'prepaid' } }))}>Paquete / Tiquetera</Button>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" variant={draft.measure === 'cuts' ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setDrafts((current) => ({ ...current, [credit.id]: { ...draft, measure: 'cuts' } }))}>Cortes</Button>
@@ -210,7 +210,7 @@ export default function CreditsPage() {
                     <p className="text-sm text-muted-foreground">
                       {draft.kind === 'prepaid'
                         ? 'Al aprobar queda registrado que el cliente ya pagó este cupo.'
-                        : 'El cliente usa el cupo y paga después.'}
+                        : 'El cliente usa el cupo en fiado y el saldo queda a favor del salón hasta que pague.'}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <Button
