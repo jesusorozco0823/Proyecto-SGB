@@ -262,66 +262,59 @@ export default function SidebarContent({ onNavigate }: { onNavigate?: () => void
     };
 
     return (
-        <div className="flex h-full max-h-screen flex-col gap-2">
-            <div className="flex h-16 items-center border-b px-6">
+        <div className="flex h-full min-h-0 flex-col gap-2">
+            <div className="flex h-16 shrink-0 items-center border-b px-6">
                 <Link href="/dashboard" className="flex items-center gap-2 font-semibold font-headline">
                     <Scissors className="h-6 w-6 text-primary" />
                     <span className="">SGB Barberías</span>
                 </Link>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2">
+            <div className="min-h-0 flex-1 overflow-y-auto py-2">
                 {isAdmin ? (
-                    <>
-                        <nav className="grid items-start gap-1 px-4 text-sm font-medium">
-                            {showAdminHome && (
-                                <AdminNavLink item={adminHomeItem} pathname={pathname} unread={unread} onNavigate={onNavigate} />
-                            )}
-                            {visibleAdminGroups.map((group) => {
-                                const GroupIcon = group.icon;
-                                const isOpen = openGroupId === group.id;
-                                const showGroupBadge = group.id === 'atencion' && unread > 0 && !isOpen;
-                                return (
-                                    <div key={group.id}>
-                                        <button
-                                            type="button"
-                                            aria-expanded={isOpen}
-                                            onClick={() => toggleGroup(group.id)}
-                                            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:bg-accent/60 hover:text-foreground"
-                                        >
-                                            <GroupIcon className="h-4 w-4" />
-                                            <span className="flex-1 text-left">{group.label}</span>
-                                            {showGroupBadge && <UnreadBadge count={unread} />}
-                                            <ChevronDown
-                                                className={cn(
-                                                    'h-4 w-4 shrink-0 transition-transform duration-200',
-                                                    isOpen && 'rotate-180'
-                                                )}
-                                            />
-                                        </button>
-                                        {isOpen && (
-                                            <div className="mt-1 grid gap-1">
-                                                {group.items.map((item) => (
-                                                    <AdminNavLink
-                                                        key={item.href}
-                                                        item={item}
-                                                        pathname={pathname}
-                                                        unread={unread}
-                                                        onNavigate={onNavigate}
-                                                        nested
-                                                    />
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                );
-                            })}
-                        </nav>
-                        {showAdminSettings && (
-                            <div className="mt-auto border-t border-border px-4 pt-3">
-                                <AdminNavLink item={adminSettingsItem} pathname={pathname} unread={unread} onNavigate={onNavigate} />
-                            </div>
+                    <nav className="grid items-start gap-1 px-4 text-sm font-medium">
+                        {showAdminHome && (
+                            <AdminNavLink item={adminHomeItem} pathname={pathname} unread={unread} onNavigate={onNavigate} />
                         )}
-                    </>
+                        {visibleAdminGroups.map((group) => {
+                            const GroupIcon = group.icon;
+                            const isOpen = openGroupId === group.id;
+                            const showGroupBadge = group.id === 'atencion' && unread > 0 && !isOpen;
+                            return (
+                                <div key={group.id}>
+                                    <button
+                                        type="button"
+                                        aria-expanded={isOpen}
+                                        onClick={() => toggleGroup(group.id)}
+                                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:bg-accent/60 hover:text-foreground"
+                                    >
+                                        <GroupIcon className="h-4 w-4" />
+                                        <span className="flex-1 text-left">{group.label}</span>
+                                        {showGroupBadge && <UnreadBadge count={unread} />}
+                                        <ChevronDown
+                                            className={cn(
+                                                'h-4 w-4 shrink-0 transition-transform duration-200',
+                                                isOpen && 'rotate-180'
+                                            )}
+                                        />
+                                    </button>
+                                    {isOpen && (
+                                        <div className="mt-1 grid gap-1">
+                                            {group.items.map((item) => (
+                                                <AdminNavLink
+                                                    key={item.href}
+                                                    item={item}
+                                                    pathname={pathname}
+                                                    unread={unread}
+                                                    onNavigate={onNavigate}
+                                                    nested
+                                                />
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </nav>
                 ) : (
                     <nav className="grid items-start px-4 text-sm font-medium">
                         {navItems.map((item) => (
@@ -336,6 +329,11 @@ export default function SidebarContent({ onNavigate }: { onNavigate?: () => void
                     </nav>
                 )}
             </div>
+            {isAdmin && showAdminSettings && (
+                <div className="mt-auto shrink-0 border-t border-border px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+                    <AdminNavLink item={adminSettingsItem} pathname={pathname} unread={unread} onNavigate={onNavigate} />
+                </div>
+            )}
         </div>
     );
 }
