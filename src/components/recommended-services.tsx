@@ -33,15 +33,17 @@ export default function RecommendedServices() {
         fetchRecommendations();
     }, []);
 
+    if (!loading && recommendations.length === 0) return null;
+
     return (
         <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <Wand2 className="text-primary" />
+            <CardHeader className="p-4">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                    <Wand2 className="h-5 w-5 shrink-0 text-primary" />
                     <span>Recomendado para Ti</span>
                 </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-4 pt-0">
                 {loading ? (
                     <div className="space-y-2">
                         <Skeleton className="h-4 w-3/4" />
@@ -49,7 +51,7 @@ export default function RecommendedServices() {
                         <Skeleton className="h-4 w-2/3" />
                     </div>
                 ) : (
-                    <ul className="space-y-2 list-disc list-inside text-muted-foreground">
+                    <ul className="space-y-2 list-disc list-inside text-sm text-muted-foreground">
                         {recommendations.map((rec, index) => (
                             <li key={index}>{rec}</li>
                         ))}

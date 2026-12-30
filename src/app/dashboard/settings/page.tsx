@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { format, isValid, parseISO } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { apiClient } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CompactList, type CompactColumn } from '@/components/ui/compact-list';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 type Settings = {
@@ -22,6 +26,11 @@ const emptySettings: Settings = {
   commissionPercent: '40',
   lowStockThreshold: '5',
 };
+
+function holidayLabel(date: string) {
+  const parsed = parseISO(date);
+  return isValid(parsed) ? format(parsed, "d 'de' MMMM 'de' yyyy", { locale: es }) : date;
+}
 
 export default function SettingsPage() {
   const { toast } = useToast();
@@ -93,59 +102,87 @@ export default function SettingsPage() {
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold font-headline">Configuración</h1>
-        <p className="text-muted-foreground">Ajustes fijos del salón y días festivos.</p>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Ajustes del salón</CardTitle>
-          <CardDescription>Almuerzo, abono para apartar la cita, comisión del barbero y umbral de stock.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-1.5 text-sm">
-            <span className="text-muted-foreground">Minutos de almuerzo</span>
-            <Input type="number" min={15} max={120} aria-label="Minutos de almuerzo" value={settings.durationMinutes} onChange={(event) => setSettings({ ...settings, durationMinutes: event.target.value })} />
-          </label>
-          <label className="space-y-1.5 text-sm">
-            <span className="text-muted-foreground">Abono para apartar</span>
-            <Input type="number" min={0} aria-label="Abono para apartar la cita" value={settings.depositAmount} onChange={(event) => setSettings({ ...settings, depositAmount: event.target.value })} />
-          </label>
-          <label className="space-y-1.5 text-sm">
-            <span className="text-muted-foreground">Comisión del barbero (%)</span>
-            <Input type="number" min={0} max={100} aria-label="Comisión del barbero" value={settings.commissionPercent} onChange={(event) => setSettings({ ...settings, commissionPercent: event.target.value })} />
-          </label>
-          <label className="space-y-1.5 text-sm">
-            <span className="text-muted-foreground">Stock bajo</span>
-            <Input type="number" min={0} aria-label="Umbral de stock bajo" value={settings.lowStockThreshold} onChange={(event) => setSettings({ ...settings, lowStockThreshold: event.target.value })} />
-          </label>
-          <Button className="sm:col-span-2" onClick={() => void saveSettings()}>Guardar ajustes</Button>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Festivos</CardTitle>
-          <CardDescription>Un día cerrado no ofrece turnos. Guardarlo quita los turnos abiertos de esa fecha. Quitarlo no los vuelve a crear.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Input type="date" aria-label="Fecha del festivo" value={holiday} onChange={(event) => setHoliday(event.target.value)} />
-            <Input value={holidayReason} onChange={(event) => setHolidayReason(event.target.value)} placeholder="Motivo del festivo" aria-label="Motivo del festivo" />
-            <Button variant="secondary" onClick={() => void saveHoliday()}>Guardar festivo</Button>
+  const columns: CompactColumn<Holiday>[] = [
+    {
+      id: 'holiday', header: 'Fecha y motivo', hideLabelOnMobile: true,
+      cell: (item) => (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 sm:flex sm:items-baseline sm:gap-3">
+            <p className="font-medium sm:w-52 sm:shrink-0">{holidayLabel(item.date)}</p>
+            <p className="min-w-0 text-muted-foreground">{item.reason || '—'}</p>
           </div>
-          {holidays.length === 0 && <p className="text-sm text-muted-foreground">No hay festivos guardados.</p>}
-          <ul className="space-y-2">
-            {holidays.map((item) => (
-              <li key={item.date} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background p-3 text-sm">
-                <span>{item.date} · {item.reason}</span>
-                <Button type="button" size="sm" variant="ghost" onClick={() => void removeHoliday(item.date)}>Quitar</Button>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+          <Button type="button" size="sm" variant="outline" className="shrink-0" aria-label={`Quitar festivo del ${holidayLabel(item.date)}`} onClick={() => void removeHoliday(item.date)}>Quitar</Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-bold font-headline sm:text-3xl">Configuración</h1>
+        <p className="text-sm text-muted-foreground sm:text-base">Ajustes fijos del salón y días festivos.</p>
+      </div>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <Card className="min-w-0">
+          <CardHeader className="p-4">
+            <CardTitle className="text-lg">Ajustes del salón</CardTitle>
+            <CardDescription>Almuerzo, abono para apartar la cita, comisión del barbero y umbral de stock.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 p-4 pt-0">
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex min-w-0 flex-col justify-between gap-1.5 text-sm">
+                <span className="font-medium leading-tight">Minutos de almuerzo</span>
+                <Input className="h-10" type="number" min={15} max={120} aria-label="Minutos de almuerzo" value={settings.durationMinutes} onChange={(event) => setSettings({ ...settings, durationMinutes: event.target.value })} />
+              </label>
+              <label className="flex min-w-0 flex-col justify-between gap-1.5 text-sm">
+                <span className="font-medium leading-tight">Abono para apartar</span>
+                <Input className="h-10" type="number" min={0} aria-label="Abono para apartar la cita" value={settings.depositAmount} onChange={(event) => setSettings({ ...settings, depositAmount: event.target.value })} />
+              </label>
+              <label className="flex min-w-0 flex-col justify-between gap-1.5 text-sm">
+                <span className="font-medium leading-tight">Comisión del barbero (%)</span>
+                <Input className="h-10" type="number" min={0} max={100} aria-label="Comisión del barbero" value={settings.commissionPercent} onChange={(event) => setSettings({ ...settings, commissionPercent: event.target.value })} />
+              </label>
+              <label className="flex min-w-0 flex-col justify-between gap-1.5 text-sm">
+                <span className="font-medium leading-tight">Stock bajo</span>
+                <Input className="h-10" type="number" min={0} aria-label="Umbral de stock bajo" value={settings.lowStockThreshold} onChange={(event) => setSettings({ ...settings, lowStockThreshold: event.target.value })} />
+              </label>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Los minutos de almuerzo son el mismo ajuste que aparece en <Link href="/dashboard/hours" className="font-medium text-foreground underline underline-offset-2">Horario</Link>.
+            </p>
+            <Button className="h-10 text-sm" onClick={() => void saveSettings()}>Guardar ajustes</Button>
+          </CardContent>
+        </Card>
+        <Card className="min-w-0">
+          <CardHeader className="p-4">
+            <CardTitle className="text-lg">Festivos</CardTitle>
+            <CardDescription>Un día cerrado no ofrece turnos. Guardarlo quita los turnos abiertos de esa fecha. Quitarlo no los vuelve a crear.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 p-4 pt-0">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium leading-tight">Fecha</span>
+                <Input type="date" className="h-10 sm:w-44" aria-label="Fecha del festivo" value={holiday} onChange={(event) => setHoliday(event.target.value)} />
+              </label>
+              <label className="grid min-w-0 flex-1 gap-1.5 text-sm sm:min-w-40">
+                <span className="font-medium leading-tight">Motivo</span>
+                <Input className="h-10" value={holidayReason} onChange={(event) => setHolidayReason(event.target.value)} placeholder="Motivo del festivo" aria-label="Motivo del festivo" />
+              </label>
+              <Button variant="secondary" className="h-10 text-sm" onClick={() => void saveHoliday()}>Guardar festivo</Button>
+            </div>
+            <CompactList
+              label="Festivos"
+              items={holidays}
+              columns={columns}
+              getKey={(item) => item.date}
+              pageSize={8}
+              className="bg-background"
+              empty="No hay festivos guardados."
+            />
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

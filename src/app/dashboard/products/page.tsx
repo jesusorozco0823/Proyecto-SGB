@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { CompactGrid } from "@/components/ui/compact-list";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { FilterBar, FilterSearch } from "@/components/ui/filter-bar";
 import { ShoppingCart } from "lucide-react";
 import Image from "next/image";
 import FloatingCartButton from "@/components/floating-cart-button";
@@ -80,43 +81,57 @@ export default function ProductsPage() {
 
     const cartItemCount = cart.reduce((total, item) => total + item.quantity, 0);
 
+    const visible = products.filter((item) => !query.trim() || item.name.toLowerCase().includes(query.trim().toLowerCase()));
+
     return (
-        <div className="space-y-6">
+        <div className="space-y-4 pb-20">
             <div>
-                <h1 className="text-3xl font-bold font-headline">Nuestros Productos</h1>
-                <p className="text-muted-foreground">Encuentra los mejores productos para tu cuidado personal.</p>
+                <h1 className="text-2xl font-bold font-headline sm:text-3xl">Nuestros Productos</h1>
+                <p className="text-sm text-muted-foreground sm:text-base">Encuentra los mejores productos para tu cuidado personal.</p>
             </div>
 
-            <Input className="h-10 max-w-md rounded-full" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar producto" aria-label="Buscar producto" />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {products.filter((item) => !query.trim() || item.name.toLowerCase().includes(query.trim().toLowerCase())).map((item) => (
-                    <Card key={item.id} className="overflow-hidden flex flex-col">
-                        <div className="relative h-56 w-full">
+            <FilterBar>
+                <FilterSearch value={query} onValueChange={setQuery} placeholder="Buscar producto" label="Buscar producto" />
+            </FilterBar>
+            <CompactGrid
+                label="Productos"
+                items={visible}
+                getKey={(item) => item.id}
+                pageSize={12}
+                resetKey={query}
+                className="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 [&>li]:p-3"
+                empty={products.length === 0 ? 'Todavía no hay productos disponibles.' : 'Ningún producto coincide con esa búsqueda.'}
+                render={(item) => (
+                    <div className="flex flex-1 gap-3 sm:flex-col">
+                        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-md bg-muted sm:h-40 sm:w-full">
                             <Image
                                 src={item.imageUrl}
                                 alt={item.name}
                                 fill
+                                sizes="(min-width: 640px) 320px, 96px"
                                 className="object-cover"
                                 data-ai-hint="product photo"
                             />
                         </div>
-                        <CardHeader>
-                            <CardTitle>{item.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex-grow">
-                             <p className="text-2xl font-semibold">{formatCop(item.price)}</p>
-                             <p className="text-sm text-muted-foreground">{item.availability === 'ultimas' ? 'Últimas unidades' : item.availability === 'agotado' ? 'Agotado' : 'Disponible'}</p>
-                        </CardContent>
-                        <CardFooter>
-                             <Button className="w-full" onClick={() => handleAddToCart(item)}>
-                                <ShoppingCart className="mr-2 h-4 w-4" />
+                        <div className="flex min-w-0 flex-1 flex-col gap-2">
+                            <h2 className="break-words font-semibold leading-tight">{item.name}</h2>
+                            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-lg font-semibold tabular-nums">{formatCop(item.price)}</p>
+                                <StatusBadge
+                                    className="whitespace-nowrap"
+                                    tone={item.availability === 'ultimas' ? 'unconfirmed' : item.availability === 'agotado' ? 'negative' : 'positive'}
+                                    label={item.availability === 'ultimas' ? 'Últimas unidades' : item.availability === 'agotado' ? 'Agotado' : 'Disponible'}
+                                />
+                            </div>
+                            <Button className="mt-auto h-10 w-full px-3 text-sm" onClick={() => handleAddToCart(item)}>
+                                <ShoppingCart />
                                 Añadir al Carrito
                             </Button>
-                        </CardFooter>
-                    </Card>
-                ))}
-            </div>
-            
+                        </div>
+                    </div>
+                )}
+            />
+
             <FloatingCartButton 
                 itemCount={cartItemCount}
                 onClick={() => setIsCartOpen(true)}

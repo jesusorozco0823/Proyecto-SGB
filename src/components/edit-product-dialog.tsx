@@ -63,42 +63,40 @@ export default function EditProductDialog({ isOpen, onOpenChange, onUpdateProduc
 
   return (
     <Dialog open={isOpen} onOpenChange={() => onOpenChange(false)}>
-      <DialogContent className="sm:max-w-[480px]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader className="pr-6 text-left">
           <DialogTitle>Editar Producto</DialogTitle>
           <DialogDescription>
             Actualiza los detalles del producto en el inventario.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit}>
-            <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="prod-name-edit" className="text-right">Nombre</Label>
-                    <Input id="prod-name-edit" value={name} onChange={(e) => setName(e.target.value)} className="col-span-3" required disabled={isLoading} />
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+                <div className="grid min-w-0 content-start gap-1.5 col-span-2">
+                    <Label htmlFor="prod-name-edit" className="text-sm leading-tight">Nombre</Label>
+                    <Input id="prod-name-edit" value={name} onChange={(e) => setName(e.target.value)} className="h-10" required disabled={isLoading} />
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="prod-sku-edit" className="text-right">SKU</Label>
-                    <Input id="prod-sku-edit" value={sku} onChange={(e) => setSku(e.target.value)} className="col-span-3" required disabled={isLoading} />
+                <div className="grid min-w-0 content-start gap-1.5">
+                    <Label htmlFor="prod-sku-edit" className="text-sm leading-tight">SKU</Label>
+                    <Input id="prod-sku-edit" value={sku} onChange={(e) => setSku(e.target.value)} className="h-10" required disabled={isLoading} />
                 </div>
-                 <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="prod-price-edit" className="text-right">Precio</Label>
-                    <Input id="prod-price-edit" type="number" value={price} onChange={(e) => setPrice(e.target.value)} className="col-span-3" required disabled={isLoading} />
+                 <div className="grid min-w-0 content-start gap-1.5">
+                    <Label htmlFor="prod-price-edit" className="text-sm leading-tight">Precio</Label>
+                    <Input id="prod-price-edit" type="number" value={price} onChange={(e) => setPrice(e.target.value)} className="h-10" required disabled={isLoading} />
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="prod-stock-edit" className="text-right">Stock</Label>
-                    <Input id="prod-stock-edit" type="number" value={stock} onChange={(e) => setStock(e.target.value)} className="col-span-3" required disabled={isLoading} />
+                <div className="grid min-w-0 content-start gap-1.5">
+                    <Label htmlFor="prod-stock-edit" className="text-sm leading-tight">Stock</Label>
+                    <Input id="prod-stock-edit" type="number" value={stock} onChange={(e) => setStock(e.target.value)} className="h-10" required disabled={isLoading} />
                 </div>
-                <div className="grid grid-cols-4 items-start gap-4">
-                    <Label htmlFor="prod-image-edit" className="pt-2 text-right">Foto</Label>
-                    <div className="col-span-3">
-                        <ImageUpload id="prod-image-edit" value={imageUrl} onChange={setImageUrl} kind="product" disabled={isLoading} />
-                    </div>
+                <div className="grid min-w-0 content-start gap-1.5 col-span-2">
+                    <Label htmlFor="prod-image-edit" className="text-sm leading-tight">Foto</Label>
+                    <ImageUpload id="prod-image-edit" value={imageUrl} onChange={setImageUrl} kind="product" disabled={isLoading} />
                 </div>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <DialogFooter>
-                <Button variant="outline" type="button" onClick={() => onOpenChange(false)} disabled={isLoading}>Cancelar</Button>
-                <Button type="submit" disabled={isLoading}>
+            <DialogFooter className="gap-2 sm:space-x-0">
+                <Button variant="outline" type="button" className="h-10 text-sm" onClick={() => onOpenChange(false)} disabled={isLoading}>Cancelar</Button>
+                <Button type="submit" className="h-10 text-sm" disabled={isLoading}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Guardar Cambios
                 </Button>

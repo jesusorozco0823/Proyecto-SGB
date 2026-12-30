@@ -2,12 +2,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import Link from "next/link";
+import { CompactGrid } from "@/components/ui/compact-list";
+import { FilterBar, FilterSearch } from "@/components/ui/filter-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Phone, Fingerprint } from "lucide-react";
+import { PlusCircle, Phone, Fingerprint, Clock } from "lucide-react";
 import { RatingStars } from "@/components/ui/rating-stars";
 import Image from "next/image";
 import type { Barber } from "@/lib/types";
@@ -58,72 +58,77 @@ export default function BarbersPage() {
     };
 
 
+    const visible = barbers.filter((barber) => !query.trim() || `${barber.name} ${barber.skills.join(' ')}`.toLowerCase().includes(query.trim().toLowerCase()));
+
     return (
         <>
-            <div className="space-y-6">
+            <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h1 className="text-3xl font-bold font-headline">Gestionar Barberos</h1>
-                        <p className="text-muted-foreground">Añade, edita y gestiona los perfiles y horarios de los barberos.</p>
+                        <h1 className="text-2xl font-bold font-headline sm:text-3xl">Gestionar Barberos</h1>
+                        <p className="text-sm text-muted-foreground sm:text-base">Añade y edita los perfiles de los barberos.</p>
                     </div>
-                    <Button onClick={() => setIsAddBarberDialogOpen(true)}>
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Añadir Barbero
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button asChild variant="outline" className="h-10 text-sm">
+                            <Link href="/dashboard/hours"><Clock />Ver horarios</Link>
+                        </Button>
+                        <Button className="h-10 text-sm" onClick={() => setIsAddBarberDialogOpen(true)}>
+                            <PlusCircle />
+                            Añadir Barbero
+                        </Button>
+                    </div>
                 </div>
 
-                <Input className="h-10 max-w-md rounded-full" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar barbero" aria-label="Buscar barbero" />
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {barbers.filter((barber) => !query.trim() || `${barber.name} ${barber.skills.join(' ')}`.toLowerCase().includes(query.trim().toLowerCase())).map((barber) => (
-                        <Card key={barber.id} className="overflow-hidden flex flex-col">
-                            <div className="relative h-48 w-full">
-                                <Image
-                                    src={barber.imageUrl}
-                                    alt={barber.name}
-                                    fill
-                                    className="object-cover"
-                                    data-ai-hint="barber portrait"
-                                />
+                <FilterBar>
+                    <FilterSearch value={query} onValueChange={setQuery} placeholder="Buscar barbero" label="Buscar barbero" />
+                </FilterBar>
+                <CompactGrid
+                    label="Barberos"
+                    items={visible}
+                    getKey={(barber) => barber.id}
+                    empty={barbers.length === 0 ? 'Todavía no hay barberos.' : 'Ningún barbero coincide con esa búsqueda.'}
+                    render={(barber) => (
+                        <div className="flex flex-1 flex-col gap-3">
+                            <div className="flex items-center gap-3">
+                                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
+                                    <Image
+                                        src={barber.imageUrl}
+                                        alt={barber.name}
+                                        fill
+                                        sizes="64px"
+                                        className="object-cover"
+                                        data-ai-hint="barber portrait"
+                                    />
+                                </div>
+                                <div className="min-w-0 space-y-1.5">
+                                    <h2 className="break-words font-semibold leading-tight">{barber.name}</h2>
+                                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                        <RatingStars value={barber.rating} readOnly size="sm" />
+                                        <span>{barber.rating}</span>
+                                    </div>
+                                </div>
                             </div>
-                            <CardHeader>
-                                <div className="flex justify-between items-start">
-                                    <div>
-                                        <CardTitle>{barber.name}</CardTitle>
-                                        <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-                                            <RatingStars value={barber.rating} readOnly size="sm" />
-                                            <span>{barber.rating}</span>
-                                        </div>
-                                    </div>
+                            <div className="flex flex-wrap gap-1.5" role="list" aria-label="Habilidades">
+                                {barber.skills.map((skill) => (
+                                    <Badge key={skill} role="listitem" variant="secondary">{skill}</Badge>
+                                ))}
+                            </div>
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                                <div className="flex items-center gap-1.5">
+                                    <Fingerprint className="h-4 w-4 shrink-0" aria-label="Documento" />
+                                    <span>{barber.documentNumber}</span>
                                 </div>
-                            </CardHeader>
-                            <CardContent className="flex-grow space-y-4">
-                                <div>
-                                    <p className="text-sm font-semibold mb-2">Habilidades:</p>
-                                    <div className="flex flex-wrap gap-2">
-                                        {barber.skills.map((skill) => (
-                                            <Badge key={skill} variant="secondary">{skill}</Badge>
-                                        ))}
-                                    </div>
+                                <div className="flex items-center gap-1.5">
+                                    <Phone className="h-4 w-4 shrink-0" aria-label="Celular" />
+                                    <span>{barber.phone}</span>
                                 </div>
-                                <div className="space-y-2 text-sm text-muted-foreground">
-                                     <div className="flex items-center gap-2">
-                                        <Fingerprint className="h-4 w-4" />
-                                        <span>{barber.documentNumber}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <Phone className="h-4 w-4" />
-                                        <span>{barber.phone}</span>
-                                    </div>
-                                </div>
-                            </CardContent>
-                            <CardFooter className="bg-secondary/50 p-4 mt-auto">
-                                <Button variant="outline" className="w-full" onClick={() => setEditingBarber(barber)}>
-                                    Editar Horario y Perfil
-                                </Button>
-                            </CardFooter>
-                        </Card>
-                    ))}
-                </div>
+                            </div>
+                            <Button variant="outline" size="sm" className="mt-auto self-start" onClick={() => setEditingBarber(barber)}>
+                                Editar perfil
+                            </Button>
+                        </div>
+                    )}
+                />
             </div>
             <AddBarberDialog 
                 isOpen={isAddBarberDialogOpen}

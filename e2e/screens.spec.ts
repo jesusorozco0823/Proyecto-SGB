@@ -639,3 +639,55 @@ test('el inicio del administrador descarta alertas y la bitácora traduce las ac
   await page.getByLabel('Buscar administrador').fill('zzz');
   await expect(page.getByText('Ningún administrador coincide con esa búsqueda.')).toBeVisible();
 });
+
+test('la portada limita los servicios y permite verlos todos', async ({ page }) => {
+  await page.route('**/api/v1/public/barbers', (route) => fulfill(route, [barber]));
+  await page.route('**/api/v1/public/barbers/b1/services', (route) => fulfill(route, Array.from({ length: 8 }, (_, index) => ({ ...service, id: `s${index}`, name: `Servicio ${index + 1}` }))));
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Reservar este servicio' })).toHaveCount(6);
+  await page.getByRole('button', { name: 'Ver los 8 servicios' }).click();
+  await expect(page.getByRole('link', { name: 'Reservar este servicio' })).toHaveCount(8);
+});
+
+test('el carrito cambia cantidades con botones accesibles y crea el pedido', async ({ page }) => {
+  await mockSession(page, client);
+  let order: unknown;
+  await page.route('**/api/v1/inventory', (route) => fulfill(route, [{ id: 'p1', name: 'Cera', sku: 'C-1', price: 20000, imageUrl: 'https://placehold.co/100x100.png', availability: 'disponible' }]));
+  await page.route('**/api/v1/orders', (route) => {
+    order = route.request().postDataJSON();
+    return fulfill(route, { id: 'o1' }, 201);
+  });
+  await page.goto('/dashboard/products');
+  await page.getByRole('button', { name: 'Añadir al Carrito' }).click();
+  await page.getByRole('button', { name: /Ver carrito de compras/ }).click();
+  await page.getByRole('button', { name: 'Sumar una unidad de Cera' }).click();
+  await expect(page.getByLabel('Cantidad de Cera')).toHaveValue('2');
+  await page.getByRole('button', { name: 'Proceder al Pago' }).click();
+  await expect.poll(() => order).toEqual({ items: [{ itemId: 'p1', quantity: 2 }] });
+});
+
+test('configuración gestiona festivos y el perfil separa la contraseña', async ({ page }) => {
+  await mockSession(page, adminUser);
+  let holidays = [{ date: '2027-01-01', reason: 'Año nuevo' }];
+  await page.route('**/api/v1/salon-settings', (route) => fulfill(route, { durationMinutes: 60, depositAmount: 10000, commissionPercent: 40, lowStockThreshold: 5 }));
+  await page.route('**/api/v1/holidays', (route) => {
+    if (route.request().method() === 'POST') holidays = [...holidays, route.request().postDataJSON()];
+    return fulfill(route, holidays);
+  });
+  await page.route('**/api/v1/holidays/2027-01-01', (route) => {
+    holidays = holidays.filter((item) => item.date !== '2027-01-01');
+    return fulfill(route, { ok: true });
+  });
+  await page.goto('/dashboard/settings');
+  await page.getByLabel('Fecha del festivo').fill('2027-12-25');
+  await page.getByLabel('Motivo del festivo').fill('Navidad');
+  await page.getByRole('button', { name: 'Guardar festivo' }).click();
+  await expect(page.getByText('25 de diciembre de 2027')).toBeVisible();
+  await page.getByRole('button', { name: 'Quitar festivo del 1 de enero de 2027' }).click();
+  await expect(page.getByText('Año nuevo')).toHaveCount(0);
+
+  await page.goto('/dashboard/profile');
+  await expect(page.getByRole('heading', { name: 'Contraseña' })).toBeVisible();
+  await expect(page.getByLabel('Nombre Completo')).toHaveValue('Marta Ruiz');
+  await expect(page.getByText('Recomendado para Ti')).toHaveCount(0);
+});
