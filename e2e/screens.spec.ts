@@ -319,3 +319,42 @@ test('el administrador edita la semana de cada barbero en una sola lista', async
   await expect(page.getByText('Horario guardado', { exact: true })).toBeVisible();
   expect(saved).toEqual({ ...week, monday: { start: '10:00 AM', end: '06:00 PM' }, tuesday: { start: '08:00 AM', end: '05:00 PM' } });
 });
+
+test('la bitácora pagina en una lista compacta y vuelve a la primera página al filtrar', async ({ page }) => {
+  await mockSession(page, { ...adminUser, role: 'superadmin' });
+  const entries = Array.from({ length: 25 }, (_, index) => ({
+    id: `e${index + 1}`,
+    at: '2026-12-01T15:00:00.000Z',
+    actor: 'Marta Ruiz',
+    action: index % 2 ? 'Editar' : 'Crear',
+    resource: `Recurso ${index + 1}`,
+  }));
+  await page.route('**/api/v1/audit', (route) => fulfill(route, entries));
+  await page.goto('/dashboard/audit');
+
+  const table = page.getByRole('table', { name: 'Bitácora' });
+  await expect(table.getByRole('cell', { name: 'Recurso 1', exact: true })).toBeVisible();
+  await expect(page.getByText('1–12 de 25')).toBeVisible();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('13–24 de 25')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Crear' }).click();
+  await expect(page.getByText('1–12 de 13')).toBeVisible();
+  await page.getByLabel('Buscar en la bitácora').fill('zzz');
+  await expect(page.getByText('Nada coincide con ese filtro.')).toBeVisible();
+});
+
+test('los campos de fecha tienen bordes suaves, ancho suficiente y el icono a la derecha', async ({ page }) => {
+  await mockSession(page, adminUser);
+  await page.goto('/dashboard/appointments');
+  const field = page.getByLabel('Elegir día');
+  await expect(field).toBeVisible();
+  const style = await field.evaluate((node) => {
+    const computed = getComputedStyle(node);
+    return { display: computed.display, radius: parseFloat(computed.borderTopLeftRadius), padding: parseFloat(computed.paddingRight), width: node.getBoundingClientRect().width };
+  });
+  expect(style.display).toBe('block');
+  expect(style.radius).toBeLessThan(20);
+  expect(style.padding).toBeGreaterThanOrEqual(12);
+  expect(style.width).toBeGreaterThanOrEqual(176);
+});

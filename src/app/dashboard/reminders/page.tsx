@@ -24,7 +24,7 @@ export default function RemindersPage() {
         <h1 className="text-3xl font-bold font-headline">Recordatorios</h1>
         <p className="text-muted-foreground">Solo las citas que todavía no confirman. Ábreles WhatsApp una vez.</p>
       </div>
-      <Input className="max-w-xs" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+      <Input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
       <div className="space-y-3">
         {rows.map((row) => (
           <Card key={row.id}>

@@ -24,8 +24,7 @@ const DAYS: { key: DayKey; label: string; weekday: number }[] = [
   { key: 'sunday', label: 'Domingo', weekday: 0 },
 ];
 
-// `block` anula el `flex` del Input compartido para que el icono nativo quede a la derecha.
-const TIME_INPUT = 'block h-10 w-full min-w-[8.5rem] rounded-lg bg-card pl-3 pr-3 text-sm text-foreground dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-date-and-time-value]:text-left';
+const TIME_INPUT = 'h-10 bg-card text-sm';
 
 type Plan = { dayOfWeek: number; open: string; close: string; lunchStart: string; lunchEnd: string };
 type BarberHours = { id: string; name: string; imageUrl: string; schedule: WeekSchedule; plans: Plan[] };
@@ -130,7 +129,7 @@ export default function SalonHoursPage() {
     : 'lg:grid-cols-[minmax(7.75rem,12rem)_9.25rem_9.25rem]';
 
   return (
-    <div className="w-full max-w-7xl space-y-3 sm:space-y-4">
+    <div className="w-full space-y-3 sm:space-y-4">
       <div>
         <h1 className="text-2xl font-bold font-headline sm:text-3xl">Horario</h1>
         <p className="text-sm text-muted-foreground sm:text-base">La duración del almuerzo es del salón. Cada barbero elige a qué hora empieza, entre las 11:00 a. m. y las 2:00 p. m.</p>
