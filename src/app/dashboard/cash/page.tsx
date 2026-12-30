@@ -36,6 +36,21 @@ function monthRange() {
   return { from: stamp(new Date(today.getFullYear(), today.getMonth(), 1)), to: stamp(today) };
 }
 
+const LABEL_WIDTH = 140;
+const LABEL_HEIGHT = 32;
+
+// Texto HTML limitado a dos líneas: el eje SVG recorta los nombres largos por la izquierda.
+function ServiceTick({ x = 0, y = 0, payload }: { x?: number; y?: number; payload?: { value: string } }) {
+  const name = String(payload?.value ?? '');
+  return (
+    <foreignObject x={x - LABEL_WIDTH + 8} y={y - LABEL_HEIGHT / 2} width={LABEL_WIDTH - 8} height={LABEL_HEIGHT}>
+      <div title={name} className="flex h-full items-center justify-end text-right text-xs leading-4 text-muted-foreground">
+        <span className="line-clamp-2 break-words">{name}</span>
+      </div>
+    </foreignObject>
+  );
+}
+
 export default function CashPage() {
   const initial = monthRange();
   const [from, setFrom] = useState(initial.from);
@@ -63,40 +78,45 @@ export default function CashPage() {
   ] : [];
   const serviceData = (cash?.services ?? []).map((service) => ({ name: service.name, total: service.total, count: service.count }));
 
+  const totals = cash ? [
+    { label: 'Servicios', value: formatCop(cash.serviceTotal), color: 'bg-[hsl(var(--chart-1))]' },
+    { label: 'Productos', value: formatCop(cash.productTotal), color: 'bg-[hsl(var(--chart-2))]' },
+    { label: 'Comisión', value: formatCop(cash.commission) },
+    { label: 'Servicios completados', value: String(cash.completedServices) },
+  ] : [];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-3xl font-bold font-headline">Caja / Finanzas</h1>
-        <p className="text-muted-foreground">Corte de caja y desglose de servicios completados.</p>
+        <h1 className="text-2xl font-bold font-headline sm:text-3xl">Caja / Finanzas</h1>
+        <p className="text-sm text-muted-foreground sm:text-base">Corte de caja y desglose de servicios completados.</p>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Rango del corte</CardTitle>
-          <CardDescription>Cuenta citas completadas y pedidos pagados entre las dos fechas.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="space-y-1.5 text-sm">
+      <section aria-labelledby="cash-range" className="flex flex-col gap-3 rounded-lg border bg-card p-3 xl:flex-row xl:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+          <h2 id="cash-range" className="text-sm font-semibold">Rango del corte</h2>
+          <label className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-2">
             <span className="text-muted-foreground">Desde</span>
-            <Input type="date" aria-label="Desde" value={from} onChange={(event) => setFrom(event.target.value)} />
+            <Input type="date" aria-label="Desde" className="h-10 sm:w-44" value={from} onChange={(event) => setFrom(event.target.value)} />
           </label>
-          <label className="space-y-1.5 text-sm">
+          <label className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-2">
             <span className="text-muted-foreground">Hasta</span>
-            <Input type="date" aria-label="Hasta" value={to} onChange={(event) => setTo(event.target.value)} />
+            <Input type="date" aria-label="Hasta" className="h-10 sm:w-44" value={to} onChange={(event) => setTo(event.target.value)} />
           </label>
-          <Button onClick={() => void load()}>Calcular corte</Button>
-        </CardContent>
-      </Card>
+          <Button className="h-10 text-sm" onClick={() => void load()}>Calcular corte</Button>
+        </div>
+        <p className="text-sm text-muted-foreground xl:ml-auto">Cuenta citas completadas y pedidos pagados entre las dos fechas.</p>
+      </section>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Ingresos del rango</CardTitle>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card className="min-w-0">
+          <CardHeader className="p-4">
+            <CardTitle className="text-lg">Ingresos del rango</CardTitle>
             <CardDescription>Servicios completados y productos pagados.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0">
             {cash ? (
-              <>
-                <ChartContainer config={incomeChartConfig} className="mx-auto aspect-square h-[240px] w-full max-w-[280px]">
+              <div className="flex flex-col items-center gap-4 sm:flex-row lg:flex-col xl:flex-row">
+                <ChartContainer config={incomeChartConfig} className="aspect-square h-[200px] w-[200px] shrink-0">
                   <PieChart>
                     <ChartTooltip content={<ChartTooltipContent nameKey="key" hideLabel />} />
                     <Pie data={incomeData} dataKey="value" nameKey="key" innerRadius={58} outerRadius={88} strokeWidth={2}>
@@ -104,29 +124,37 @@ export default function CashPage() {
                     </Pie>
                   </PieChart>
                 </ChartContainer>
-                <p className="mt-3 text-sm text-muted-foreground">
-                  {cash.completedServices} servicios · servicios {formatCop(cash.serviceTotal)} · comisión {formatCop(cash.commission)} · productos {formatCop(cash.productTotal)}
-                </p>
-              </>
+                <dl className="w-full min-w-0 flex-1 divide-y">
+                  {totals.map((item) => (
+                    <div key={item.label} className="flex items-center justify-between gap-3 py-2.5">
+                      <dt className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <span aria-hidden className={`h-3 w-3 shrink-0 rounded-sm ${item.color ?? ''}`} />
+                        {item.label}
+                      </dt>
+                      <dd className="text-lg font-semibold tabular-nums">{item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">{error ? 'No se pudo cargar el corte.' : 'Cargando el corte…'}</p>
             )}
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Servicios del rango</CardTitle>
+        <Card className="min-w-0">
+          <CardHeader className="p-4">
+            <CardTitle className="text-lg">Servicios del rango</CardTitle>
             <CardDescription>Ingreso de cada servicio ya completado.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0">
             {serviceData.length > 0 ? (
-              <ChartContainer config={serviceChartConfig} className="aspect-[4/3] h-[260px] w-full min-w-0">
+              <ChartContainer config={serviceChartConfig} className="aspect-auto w-full min-w-0" style={{ height: Math.max(200, serviceData.length * 40 + 40) }}>
                 <BarChart data={serviceData} layout="vertical" margin={{ left: 4, right: 12, top: 8 }}>
                   <CartesianGrid horizontal={false} />
-                  <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
-                  <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={88} tick={{ fontSize: 11 }} />
+                  <XAxis type="number" tickLine={false} axisLine={false} minTickGap={12} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
+                  <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={LABEL_WIDTH} interval={0} tick={<ServiceTick />} />
                   <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar dataKey="total" fill="hsl(var(--chart-3))" radius={6} />
+                  <Bar dataKey="total" fill="hsl(var(--chart-3))" radius={6} maxBarSize={40} />
                 </BarChart>
               </ChartContainer>
             ) : (

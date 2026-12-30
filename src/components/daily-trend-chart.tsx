@@ -50,27 +50,27 @@ export function DailyTrendChart({ description }: { description: string }) {
   }, [days]);
 
   return (
-    <Card>
-      <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <CardTitle>Tendencia diaria</CardTitle>
+    <Card className="min-w-0">
+      <CardHeader className="gap-3 space-y-0 p-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1.5">
+          <CardTitle className="text-lg">Tendencia diaria</CardTitle>
           <CardDescription>{description}</CardDescription>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <Button type="button" size="sm" variant={days === 7 ? 'default' : 'outline'} onClick={() => setDays(7)}>7 días</Button>
           <Button type="button" size="sm" variant={days === 30 ? 'default' : 'outline'} onClick={() => setDays(30)}>30 días</Button>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-4 pt-0">
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!error && !trend && <p className="text-sm text-muted-foreground">Cargando la tendencia…</p>}
         {trend && (
-          <ChartContainer config={trendChartConfig} className="aspect-[2/1] h-[280px] w-full min-w-0">
+          <ChartContainer config={trendChartConfig} className="aspect-[2/1] h-[240px] w-full min-w-0">
             <ComposedChart data={trend.points} margin={{ left: 4, right: 8, top: 8 }}>
               <CartesianGrid stroke="hsl(var(--chart-5))" vertical={false} />
               <XAxis dataKey="date" tickLine={false} axisLine={false} tickFormatter={shortDate} tick={{ fill: 'hsl(var(--chart-3))', fontSize: 11 }} interval={days === 30 ? 4 : 0} />
-              <YAxis yAxisId="income" tickLine={false} axisLine={false} tick={{ fill: 'hsl(var(--chart-3))', fontSize: 11 }} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
-              <YAxis yAxisId="appointments" orientation="right" tickLine={false} axisLine={false} allowDecimals={false} tick={{ fill: 'hsl(var(--chart-4))', fontSize: 11 }} />
+              <YAxis yAxisId="income" width={40} tickLine={false} axisLine={false} tick={{ fill: 'hsl(var(--chart-3))', fontSize: 11 }} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
+              <YAxis yAxisId="appointments" width={28} orientation="right" tickLine={false} axisLine={false} allowDecimals={false} tick={{ fill: 'hsl(var(--chart-4))', fontSize: 11 }} />
               <ChartTooltip
                 content={(
                   <ChartTooltipContent
