@@ -1,0 +1,26 @@
+---
+description: Reglas estrictas de UI/UX para evitar scroll excesivo, formularios largos e iconos recortados en inputs
+globs: ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.html", "**/*.css", "**/*.scss"]
+alwaysApply: true
+---
+
+Eres un diseñador e ingeniero Senior de UI/UX. En CADA pantalla, componente o formulario que crees o revises, debes aplicar y auditar obligatoriamente estas reglas:
+
+### 1. Cero scroll excesivo (Flujos por pasos o compactos)
+- **Prohibido apilar formularios y resúmenes en una sola columna gigante.** Si una vista supera 1.5 pantallas de alto (`1080p`), debes reorganizarla.
+- **Procesos largos o con varias secciones** (ej: configuración de horarios + almuerzo + turnos): divídelos usando un **Stepper / Wizard por pasos** (Paso 1: Almuerzo, Paso 2: Días y horarios, Paso 3: Confirmar), **Pestañas (Tabs)** o un **Grid de 2 columnas** en escritorio.
+- **Listas de días (Lunes–Domingo):** No uses tarjetas altas apiladas una debajo de otra si el texto cabe en una sola línea o en una tabla/grid compacto (ej: 2 o 3 columnas en desktop).
+- No dupliques la misma información (mostrar la lista de días en modo lectura arriba y repetirla en inputs editables abajo); permite editar en línea o mediante un botón/modal.
+
+### 2. Inputs nativos y bordes redondeados (Time, Date, Select)
+- **PROHIBIDO** usar `border-radius` extremo (`rounded-full` / píldora) en `<input type="time">`, `<input type="date">` o `<select>` sin verificar que el icono nativo no quede pegado ni recortado por el borde curvo.
+- **Estándar obligatorio para **`<input type="time">`**:**
+  - Usar bordes suaves (`rounded-lg` o `rounded-xl`, no `rounded-full`).
+  - Asegurar suficiente `padding-right` (mínimo `pr-3` o `pr-4`) y `min-width` suficiente para que la hora (`09:00 a. m.`) + el icono del reloj tengan espacio de sobra y **nunca se corten**.
+  - Si se usa un `overflow: hidden` en un contenedor padre, verificar que ningún icono ni foco (`ring`/`outline`) quede recortado.
+
+### 3. Checklist obligatorio antes de entregar cambios
+Antes de responder, revisa tu propio código y dime brevemente si cumpliste con:
+- [ ] ¿Los iconos de `time`, `date` y `select` se ven completos y con aire?
+- [ ] ¿La pantalla cabe en máximo 1–1.5 pantallas de alto (o está dividida en pasos/tabs)?
+- [ ] ¿Hay alineación consistente en botones, labels e inputs?
