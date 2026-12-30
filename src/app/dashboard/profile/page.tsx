@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/use-auth';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,9 @@ import { apiClient } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { Modal } from '@/components/ui/modal';
 import { ImageUpload } from '@/components/image-upload';
+
+const field = 'grid min-w-0 content-start gap-1.5';
+const label = 'text-sm leading-tight';
 
 function PasswordChange() {
     const { toast } = useToast();
@@ -29,18 +32,28 @@ function PasswordChange() {
         }
     };
     return (
-        <div className="grid w-full gap-2">
-            <Label htmlFor="currentPassword">Contraseña actual</Label>
-            <Input id="currentPassword" type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
-            <Label htmlFor="newPassword">Nueva contraseña</Label>
-            <Input id="newPassword" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
-            <Button variant="secondary" onClick={save}>Cambiar contraseña</Button>
-        </div>
+        <Card className="min-w-0">
+            <CardHeader className="p-4">
+                <CardTitle className="text-lg">Contraseña</CardTitle>
+                <CardDescription>Al cambiarla tendrás que volver a iniciar sesión.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 p-4 pt-0">
+                <div className={field}>
+                    <Label htmlFor="currentPassword" className={label}>Contraseña actual</Label>
+                    <Input id="currentPassword" type="password" className="h-10" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+                </div>
+                <div className={field}>
+                    <Label htmlFor="newPassword" className={label}>Nueva contraseña</Label>
+                    <Input id="newPassword" type="password" className="h-10" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+                </div>
+                <Button variant="secondary" className="h-10 justify-self-start text-sm" onClick={save}>Cambiar contraseña</Button>
+            </CardContent>
+        </Card>
     );
 }
 
 export default function ProfilePage() {
-    const { user, refresh } = useAuth();
+    const { user, role, refresh } = useAuth();
     const { toast } = useToast();
     
     // Local state for form fields
@@ -104,59 +117,58 @@ export default function ProfilePage() {
 
     return (
         <>
-        <div className="grid gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2 space-y-6">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Información de Perfil</CardTitle>
-                        <CardDescription>Actualiza tus datos personales y preferencias.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="displayName">Nombre Completo</Label>
-                            <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="documentNumber">Número de Documento</Label>
-                            <Input id="documentNumber" type="text" value={user.documentNumber} readOnly />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="phone">Teléfono</Label>
-                            <Input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="preferences">Preferencias</Label>
-                            <Textarea
-                                id="preferences"
-                                placeholder="ej., Estilos modernos, arreglos de barba, citas tranquilas..."
-                                value={preferences}
-                                onChange={(e) => setPreferences(e.target.value)}
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                Deja que tus barberos sepan lo que te gusta para tener la mejor experiencia.
-                            </p>
-                        </div>
-                    </CardContent>
-                    <CardFooter className="flex flex-col items-start gap-4">
-                        <Button onClick={handleSaveChanges}>Guardar Cambios</Button>
-                        <PasswordChange />
-                    </CardFooter>
-                </Card>
+        <div className="max-w-5xl space-y-4">
+        <div>
+            <h1 className="text-2xl font-bold font-headline sm:text-3xl">Mi perfil</h1>
+            <p className="text-sm text-muted-foreground sm:text-base">Actualiza tus datos personales y preferencias.</p>
+        </div>
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <Card className="min-w-0">
+                <CardHeader className="p-4">
+                    <CardTitle className="text-lg">Información de Perfil</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 gap-3 p-4 pt-0 sm:grid-cols-2">
+                    <div className="flex items-center gap-3 sm:col-span-2">
+                        <Avatar className="h-14 w-14 border-2 border-primary">
+                            <AvatarImage src={user.avatarUrl} alt={user.displayName} />
+                            <AvatarFallback className="text-lg">{userInitials}</AvatarFallback>
+                        </Avatar>
+                        <Button variant="outline" size="sm" onClick={() => setPhotoOpen(true)}>Cambiar Foto</Button>
+                    </div>
+                    <div className={`${field} sm:col-span-2`}>
+                        <Label htmlFor="displayName" className={label}>Nombre Completo</Label>
+                        <Input id="displayName" className="h-10" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+                    </div>
+                    <div className={field}>
+                        <Label htmlFor="documentNumber" className={label}>Número de Documento</Label>
+                        <Input id="documentNumber" type="text" className="h-10 bg-muted text-muted-foreground" value={user.documentNumber} readOnly />
+                    </div>
+                    <div className={field}>
+                        <Label htmlFor="phone" className={label}>Teléfono</Label>
+                        <Input id="phone" type="tel" className="h-10" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                    </div>
+                    <div className={`${field} sm:col-span-2`}>
+                        <Label htmlFor="preferences" className={label}>Preferencias</Label>
+                        <Textarea
+                            id="preferences"
+                            rows={3}
+                            placeholder="ej., Estilos modernos, arreglos de barba, citas tranquilas..."
+                            value={preferences}
+                            onChange={(e) => setPreferences(e.target.value)}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            Deja que tus barberos sepan lo que te gusta para tener la mejor experiencia.
+                        </p>
+                    </div>
+                    <Button className="h-10 justify-self-start text-sm" onClick={handleSaveChanges}>Guardar Cambios</Button>
+                </CardContent>
+            </Card>
+
+            <div className="min-w-0 space-y-4">
+                <PasswordChange />
+                {role === 'client' && <RecommendedServices />}
             </div>
-            
-            <div className="space-y-6">
-                <Card className="flex flex-col items-center text-center p-6">
-                    <Avatar className="w-24 h-24 mb-4 border-4 border-primary">
-                        <AvatarImage src={user.avatarUrl} />
-                        <AvatarFallback className="text-3xl">{userInitials}</AvatarFallback>
-                    </Avatar>
-                    <h2 className="text-xl font-bold">{user.displayName}</h2>
-                    <p className="text-muted-foreground">{user.documentNumber}</p>
-                    <Button variant="outline" className="mt-4" onClick={() => setPhotoOpen(true)}>Cambiar Foto</Button>
-                </Card>
-                
-                <RecommendedServices />
-            </div>
+        </div>
         </div>
         <Modal
             open={photoOpen}

@@ -67,46 +67,44 @@ export default function AddBarberDialog({ isOpen, onOpenChange, onAddBarber }: A
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader className="pr-6 text-left">
           <DialogTitle>Añadir Nuevo Barbero</DialogTitle>
           <DialogDescription>
             Completa los datos para crear un nuevo perfil de barbero.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit}>
-            <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="barber-name" className="text-right">Nombre</Label>
-                    <Input id="barber-name" value={name} onChange={(e) => setName(e.target.value)} className="col-span-3" disabled={isLoading} />
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+                <div className="grid min-w-0 content-start gap-1.5 col-span-2">
+                    <Label htmlFor="barber-name" className="text-sm leading-tight">Nombre</Label>
+                    <Input id="barber-name" value={name} onChange={(e) => setName(e.target.value)} className="h-10" disabled={isLoading} />
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="barber-doc" className="text-right">Documento</Label>
-                    <Input id="barber-doc" value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} className="col-span-3" disabled={isLoading} />
+                <div className="grid min-w-0 content-start gap-1.5">
+                    <Label htmlFor="barber-doc" className="text-sm leading-tight">Documento</Label>
+                    <Input id="barber-doc" value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} className="h-10" disabled={isLoading} />
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="barber-phone" className="text-right">Celular</Label>
-                    <Input id="barber-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="col-span-3" disabled={isLoading} />
+                <div className="grid min-w-0 content-start gap-1.5">
+                    <Label htmlFor="barber-phone" className="text-sm leading-tight">Celular</Label>
+                    <Input id="barber-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-10" disabled={isLoading} />
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="barber-password" className="text-right">Contraseña</Label>
-                    <Input id="barber-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="col-span-3" disabled={isLoading} />
+                <div className="grid min-w-0 content-start gap-1.5">
+                    <Label htmlFor="barber-password" className="text-sm leading-tight">Contraseña</Label>
+                    <Input id="barber-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-10" disabled={isLoading} />
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="barber-skills" className="text-right">Habilidades</Label>
-                    <Textarea id="barber-skills" value={skills} onChange={(e) => setSkills(e.target.value)} className="col-span-3" placeholder="Ej: Cortes Clásicos, Degradados..." disabled={isLoading} />
+                <div className="grid min-w-0 content-start gap-1.5 col-span-2">
+                    <Label htmlFor="barber-skills" className="text-sm leading-tight">Habilidades</Label>
+                    <Textarea id="barber-skills" value={skills} onChange={(e) => setSkills(e.target.value)} rows={2} className="min-h-16" placeholder="Ej: Cortes Clásicos, Degradados..." disabled={isLoading} />
                 </div>
-                <div className="grid grid-cols-4 items-start gap-4">
-                    <Label htmlFor="barber-image" className="pt-2 text-right">Foto</Label>
-                    <div className="col-span-3">
-                        <ImageUpload id="barber-image" value={imageUrl} onChange={setImageUrl} kind="avatar" disabled={isLoading} />
-                    </div>
+                <div className="grid min-w-0 content-start gap-1.5 col-span-2">
+                    <Label htmlFor="barber-image" className="text-sm leading-tight">Foto</Label>
+                    <ImageUpload id="barber-image" value={imageUrl} onChange={setImageUrl} kind="avatar" disabled={isLoading} />
                 </div>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <DialogFooter>
-                <Button variant="outline" type="button" onClick={() => onOpenChange(false)} disabled={isLoading}>Cancelar</Button>
-                <Button type="submit" disabled={isLoading}>
+            <DialogFooter className="gap-2 sm:space-x-0">
+                <Button variant="outline" type="button" className="h-10 text-sm" onClick={() => onOpenChange(false)} disabled={isLoading}>Cancelar</Button>
+                <Button type="submit" className="h-10 text-sm" disabled={isLoading}>
                   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Añadir Barbero
                 </Button>

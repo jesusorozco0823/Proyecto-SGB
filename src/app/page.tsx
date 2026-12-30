@@ -7,11 +7,10 @@ import { CalendarCheck, Scissors, Sparkles, UserRound } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { formatCop } from "@/lib/money";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RatingStars } from "@/components/ui/rating-stars";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SiteFooter } from "@/components/site-footer";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 type PublicBarber = { id: string; name: string; skills: string[]; rating: number; imageUrl: string };
 type Offering = { id: string; name: string; durationMinutes: number; price: number; description: string | null; isSpecial: boolean };
@@ -34,11 +33,14 @@ const steps = [
   { title: "Llega a tu cita", text: "El día acordado te atienden con el tiempo del servicio que elegiste." },
 ];
 
+const SERVICES_PREVIEW = 6;
+
 export default function LandingPage() {
   const [barbers, setBarbers] = useState<PublicBarber[]>([]);
   const [servicesByBarber, setServicesByBarber] = useState<Record<string, Offering[]>>({});
   const [loadError, setLoadError] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [allServices, setAllServices] = useState(false);
 
   useEffect(() => {
     apiClient.get<PublicBarber[]>("/api/v1/public/barbers")
@@ -71,24 +73,26 @@ export default function LandingPage() {
     return [...seen.values()];
   }, [barbers, servicesByBarber]);
 
+  const shownServices = allServices ? services : services.slice(0, SERVICES_PREVIEW);
+
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
           <Link href="/" className="font-headline text-lg font-bold">SGB Barberías</Link>
-          <nav className="order-3 flex w-full flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground md:order-none md:w-auto">
-            <a href="#barberos" className="inline-flex min-h-11 items-center hover:text-foreground">Barberos</a>
-            <a href="#servicios" className="inline-flex min-h-11 items-center hover:text-foreground">Servicios</a>
-            <a href="#como-funciona" className="inline-flex min-h-11 items-center hover:text-foreground">Cómo funciona</a>
-            <a href="#opiniones" className="inline-flex min-h-11 items-center hover:text-foreground">Opiniones</a>
-            <a href="#productos" className="inline-flex min-h-11 items-center hover:text-foreground">Productos</a>
+          <nav className="order-3 -mx-1 flex w-[calc(100%+0.5rem)] gap-x-4 overflow-x-auto whitespace-nowrap px-1 text-sm text-muted-foreground lg:order-none lg:mx-0 lg:w-auto lg:overflow-visible lg:px-0">
+            <a href="#barberos" className="inline-flex min-h-9 items-center focus-visible:outline-none focus-visible:underline focus-visible:text-foreground lg:min-h-11 hover:text-foreground">Barberos</a>
+            <a href="#servicios" className="inline-flex min-h-9 items-center focus-visible:outline-none focus-visible:underline focus-visible:text-foreground lg:min-h-11 hover:text-foreground">Servicios</a>
+            <a href="#como-funciona" className="inline-flex min-h-9 items-center focus-visible:outline-none focus-visible:underline focus-visible:text-foreground lg:min-h-11 hover:text-foreground">Cómo funciona</a>
+            <a href="#opiniones" className="inline-flex min-h-9 items-center focus-visible:outline-none focus-visible:underline focus-visible:text-foreground lg:min-h-11 hover:text-foreground">Opiniones</a>
+            <a href="#productos" className="inline-flex min-h-9 items-center focus-visible:outline-none focus-visible:underline focus-visible:text-foreground lg:min-h-11 hover:text-foreground">Productos</a>
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="h-10 px-3 text-sm">
               <Link href="/login">Iniciar sesión</Link>
             </Button>
-            <Button asChild>
+            <Button asChild className="hidden h-10 px-3 text-sm sm:inline-flex">
               <Link href="/reservar">Reservar cita</Link>
             </Button>
           </div>
@@ -96,8 +100,8 @@ export default function LandingPage() {
       </header>
 
       <main className="flex-1">
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 lg:grid-cols-[1.1fr_0.9fr] lg:py-20">
-          <div className="space-y-6">
+        <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 lg:grid-cols-[1.1fr_0.9fr] lg:py-14">
+          <div className="space-y-5">
             <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Barbería de barrio, cita a tiempo</p>
             <h1 className="font-headline text-4xl font-bold leading-tight sm:text-5xl">SGB Barberías</h1>
             <p className="max-w-xl text-lg text-muted-foreground">Cortes, barba y el ritmo del salón en un solo lugar. Reserva tu turno y llega sabiendo quién te atiende.</p>
@@ -110,32 +114,32 @@ export default function LandingPage() {
               </Button>
             </div>
           </div>
-          <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+          <div className="mx-auto flex w-full max-w-md flex-col gap-3">
             <Card className="mr-8 -rotate-2 shadow-lg">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base"><Scissors className="h-4 w-4" /> Corte del día</CardTitle>
+              <CardHeader className="p-4">
+                <CardTitle className="flex items-center gap-2 text-base"><Scissors className="h-4 w-4 shrink-0" /> Corte del día</CardTitle>
                 <CardDescription>Turnos publicados por cada barbero.</CardDescription>
               </CardHeader>
             </Card>
             <Card className="ml-8 rotate-2 shadow-lg">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base"><UserRound className="h-4 w-4" /> Tu barbero</CardTitle>
+              <CardHeader className="p-4">
+                <CardTitle className="flex items-center gap-2 text-base"><UserRound className="h-4 w-4 shrink-0" /> Tu barbero</CardTitle>
                 <CardDescription>Elige según estilo y calificación.</CardDescription>
               </CardHeader>
             </Card>
             <Card className="mx-4 shadow-lg">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base"><CalendarCheck className="h-4 w-4" /> Cita lista</CardTitle>
+              <CardHeader className="p-4">
+                <CardTitle className="flex items-center gap-2 text-base"><CalendarCheck className="h-4 w-4 shrink-0" /> Cita lista</CardTitle>
                 <CardDescription>Aparta el horario y confirma el abono si el salón lo pide.</CardDescription>
               </CardHeader>
             </Card>
           </div>
         </section>
 
-        <section id="barberos" className="border-t bg-card/40 px-4 py-14">
-          <div className="mx-auto max-w-6xl space-y-6">
+        <section id="barberos" className="scroll-mt-28 border-t bg-card/40 py-10 lg:scroll-mt-16">
+          <div className="mx-auto max-w-6xl space-y-5 px-4">
             <div>
-              <h2 className="font-headline text-3xl font-bold">Barberos</h2>
+              <h2 className="font-headline text-2xl font-bold sm:text-3xl">Barberos</h2>
               <p className="text-muted-foreground">El equipo publicado ahora mismo en el salón.</p>
             </div>
             {!loaded && <p className="text-muted-foreground">Cargando barberos…</p>}
@@ -143,110 +147,115 @@ export default function LandingPage() {
             {loaded && !loadError && barbers.length === 0 && <p className="text-muted-foreground">Todavía no hay barberos publicados.</p>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {barbers.map((barber) => (
-                <Card key={barber.id} className="overflow-hidden">
-                  <div className="relative h-48 w-full bg-secondary">
-                    <Image src={barber.imageUrl} alt={barber.name} fill className="object-cover" />
-                  </div>
-                  <CardHeader>
-                    <CardTitle>{barber.name}</CardTitle>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <RatingStars value={barber.rating} readOnly size="sm" />
-                      <span>{barber.rating}</span>
+                <Card key={barber.id} className="flex flex-col gap-4 p-4">
+                  <div className="flex flex-1 items-start gap-4">
+                    <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-secondary">
+                      <Image src={barber.imageUrl} alt={barber.name} fill sizes="96px" className="object-cover" />
                     </div>
-                    <CardDescription>{barber.skills.slice(0, 3).join(" · ") || "Servicios del salón"}</CardDescription>
-                  </CardHeader>
-                  <CardFooter>
-                    <Button asChild className="w-full">
-                      <Link href="/reservar">Reservar con {barber.name.split(" ")[0]}</Link>
-                    </Button>
-                  </CardFooter>
+                    <div className="min-w-0 space-y-1.5">
+                      <CardTitle className="break-words text-lg leading-tight">{barber.name}</CardTitle>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <RatingStars value={barber.rating} readOnly size="sm" />
+                        <span>{barber.rating}</span>
+                      </div>
+                      <CardDescription>{barber.skills.slice(0, 3).join(" · ") || "Servicios del salón"}</CardDescription>
+                    </div>
+                  </div>
+                  <Button asChild className="h-10 w-full text-sm">
+                    <Link href="/reservar">Reservar con {barber.name.split(" ")[0]}</Link>
+                  </Button>
                 </Card>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="servicios" className="px-4 py-14">
-          <div className="mx-auto max-w-6xl space-y-6">
+        <section id="servicios" className="scroll-mt-28 py-10 lg:scroll-mt-16">
+          <div className="mx-auto max-w-6xl space-y-5 px-4">
             <div>
-              <h2 className="font-headline text-3xl font-bold">Servicios</h2>
+              <h2 className="font-headline text-2xl font-bold sm:text-3xl">Servicios</h2>
               <p className="text-muted-foreground">Precios y duración publicados por los barberos.</p>
             </div>
             {loaded && services.length === 0 && <p className="text-muted-foreground">Cuando un barbero publique servicios, aparecerán aquí.</p>}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {services.map((service) => (
-                <Card key={service.name}>
-                  <CardHeader>
-                    <CardTitle className="text-xl">{service.name}</CardTitle>
+            <div id="lista-servicios" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {shownServices.map((service) => (
+                <Card key={service.name} className="flex flex-col gap-3 p-4">
+                  <div className="flex-1 space-y-1">
+                    <CardTitle className="text-base leading-snug">{service.name}</CardTitle>
                     <CardDescription>{service.description || "Servicio del salón"}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="text-sm text-muted-foreground">
-                    {formatCop(service.price)} · {service.durationMinutes} min
-                  </CardContent>
-                  <CardFooter>
-                    <Button asChild variant="outline" className="w-full">
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground">
+                      <span className="font-semibold text-foreground">{formatCop(service.price)}</span> · {service.durationMinutes} min
+                    </p>
+                    <Button asChild variant="outline" size="sm">
                       <Link href="/reservar">Reservar este servicio</Link>
                     </Button>
-                  </CardFooter>
+                  </div>
                 </Card>
               ))}
             </div>
+            {services.length > SERVICES_PREVIEW && (
+              <div className="flex justify-center">
+                <Button type="button" variant="secondary" className="h-10 text-sm" aria-expanded={allServices} aria-controls="lista-servicios" onClick={() => setAllServices((value) => !value)}>
+                  {allServices ? "Ver menos servicios" : `Ver los ${services.length} servicios`}
+                </Button>
+              </div>
+            )}
           </div>
         </section>
 
-        <section id="como-funciona" className="border-y bg-card/40 px-4 py-14">
-          <div className="mx-auto max-w-6xl space-y-6">
-            <h2 className="font-headline text-3xl font-bold">Cómo funciona</h2>
-            <div className="grid gap-4 md:grid-cols-3">
+        <section id="como-funciona" className="scroll-mt-28 border-y bg-card/40 py-10 lg:scroll-mt-16">
+          <div className="mx-auto max-w-6xl space-y-5 px-4">
+            <h2 className="font-headline text-2xl font-bold sm:text-3xl">Cómo funciona</h2>
+            <div className="grid gap-3 md:grid-cols-3">
               {steps.map((step, index) => (
-                <Card key={step.title}>
-                  <CardHeader>
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary font-headline text-lg">{index + 1}</span>
-                    <CardTitle className="text-xl">{step.title}</CardTitle>
+                <Card key={step.title} className="flex items-start gap-3 p-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary font-headline">{index + 1}</span>
+                  <div className="space-y-1">
+                    <CardTitle className="text-base leading-snug">{step.title}</CardTitle>
                     <CardDescription>{step.text}</CardDescription>
-                  </CardHeader>
+                  </div>
                 </Card>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="opiniones" className="px-4 py-14">
-          <div className="mx-auto max-w-6xl space-y-6">
+        <section id="opiniones" className="scroll-mt-28 py-10 lg:scroll-mt-16">
+          <div className="mx-auto max-w-6xl space-y-5 px-4">
             <div>
-              <h2 className="font-headline text-3xl font-bold">Opiniones</h2>
+              <h2 className="font-headline text-2xl font-bold sm:text-3xl">Opiniones</h2>
               <p className="text-muted-foreground">Ejemplos del tono que buscamos en cada visita. Las opiniones reales quedan en el panel.</p>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-3">
               {mockOpinions.map((opinion) => (
-                <Card key={opinion.name}>
-                  <CardHeader>
-                    <CardTitle className="text-lg">{opinion.name}</CardTitle>
+                <Card key={opinion.name} className="space-y-2 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="text-base">{opinion.name}</CardTitle>
                     <RatingStars value={opinion.rating} readOnly size="sm" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">“{opinion.comment}”</p>
-                  </CardContent>
+                  </div>
+                  <p className="text-sm text-muted-foreground">“{opinion.comment}”</p>
                 </Card>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="productos" className="border-t bg-card/40 px-4 py-14">
-          <div className="mx-auto max-w-6xl space-y-6">
+        <section id="productos" className="scroll-mt-28 border-t bg-card/40 py-10 lg:scroll-mt-16">
+          <div className="mx-auto max-w-6xl space-y-5 px-4">
             <div>
-              <h2 className="font-headline text-3xl font-bold">Productos</h2>
+              <h2 className="font-headline text-2xl font-bold sm:text-3xl">Productos</h2>
               <p className="text-muted-foreground">Una vitrina de ejemplo. El catálogo real se compra desde la cuenta de cliente.</p>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-3">
               {mockProducts.map((product) => (
-                <Card key={product.name}>
-                  <CardHeader>
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-primary"><Sparkles className="h-4 w-4" /></span>
-                    <CardTitle className="text-xl">{product.name}</CardTitle>
+                <Card key={product.name} className="flex items-start gap-3 p-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary"><Sparkles className="h-4 w-4" /></span>
+                  <div className="space-y-1">
+                    <CardTitle className="text-base leading-snug">{product.name}</CardTitle>
                     <CardDescription>{product.detail}</CardDescription>
-                  </CardHeader>
+                  </div>
                 </Card>
               ))}
             </div>
