@@ -15,6 +15,28 @@ export type CompactColumn<T> = {
   align?: 'left' | 'right';
   /** Oculta la etiqueta repetida cuando las filas se apilan en pantallas angostas. */
   hideLabelOnMobile?: boolean;
+  className?: string;
+};
+
+const layouts = {
+  lg: {
+    header: 'lg:block',
+    row: 'lg:grid lg:grid-cols-[var(--compact-columns)] lg:items-center lg:gap-4',
+    body: 'lg:min-h-12 lg:py-2',
+    cell: 'lg:block',
+    label: 'lg:hidden',
+    left: 'lg:text-left',
+    right: 'lg:text-right',
+  },
+  xl: {
+    header: 'xl:block',
+    row: 'xl:grid xl:grid-cols-[var(--compact-columns)] xl:items-center xl:gap-3',
+    body: 'xl:min-h-12 xl:py-2',
+    cell: 'xl:block',
+    label: 'xl:hidden',
+    left: 'xl:text-left',
+    right: 'xl:text-right',
+  },
 };
 
 type CompactListProps<T> = {
@@ -27,14 +49,17 @@ type CompactListProps<T> = {
   /** Al cambiar este valor se vuelve a la primera página, por ejemplo al filtrar. */
   resetKey?: string;
   className?: string;
+  /** Ancho desde el que las filas se muestran como tabla. `xl` sirve para listas con muchas columnas. */
+  tableFrom?: keyof typeof layouts;
 };
 
-export function CompactList<T>({ items, columns, getKey, label, empty, pageSize = 10, resetKey = '', className }: CompactListProps<T>) {
+export function CompactList<T>({ items, columns, getKey, label, empty, pageSize = 10, resetKey = '', className, tableFrom = 'lg' }: CompactListProps<T>) {
   const [state, setState] = React.useState({ page: 1, resetKey });
   const slice = paginate(items, state.resetKey === resetKey ? state.page : 1, pageSize);
   const goTo = (page: number) => setState({ page, resetKey });
   const template = { '--compact-columns': columns.map((column) => column.width ?? 'minmax(0,1fr)').join(' ') } as React.CSSProperties;
-  const row = 'lg:grid lg:grid-cols-[var(--compact-columns)] lg:items-center lg:gap-4';
+  const layout = layouts[tableFrom];
+  const row = layout.row;
 
   if (items.length === 0) {
     return empty ? <div className={cn('rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground', className)}>{empty}</div> : null;
@@ -43,7 +68,7 @@ export function CompactList<T>({ items, columns, getKey, label, empty, pageSize 
   return (
     <div className={cn('w-full min-w-0 rounded-lg border bg-card text-card-foreground', className)} style={template}>
       <div role="table" aria-label={label}>
-        <div role="rowgroup" className="hidden border-b lg:block">
+        <div role="rowgroup" className={cn('hidden border-b', layout.header)}>
           <div role="row" className={cn(row, 'px-4 py-2.5 text-sm font-semibold text-muted-foreground')}>
             {columns.map((column) => (
               <div key={column.id} role="columnheader" className={cn('min-w-0', column.align === 'right' && 'text-right')}>{column.header}</div>
@@ -52,15 +77,15 @@ export function CompactList<T>({ items, columns, getKey, label, empty, pageSize 
         </div>
         <div role="rowgroup" className="divide-y">
           {slice.items.map((item) => (
-            <div key={getKey(item)} role="row" className={cn('flex flex-col gap-1.5 px-4 py-3 text-sm lg:min-h-12 lg:py-2', row)}>
+            <div key={getKey(item)} role="row" className={cn('flex flex-col gap-1.5 px-4 py-3 text-sm', layout.body, row)}>
               {columns.map((column) => (
                 <div
                   key={column.id}
                   role="cell"
-                  className={cn('flex min-w-0 items-baseline justify-between gap-3 lg:block', column.align === 'right' && 'lg:text-right')}
+                  className={cn('flex min-w-0 items-baseline justify-between gap-3', layout.cell, column.align === 'right' && layout.right, column.className)}
                 >
-                  <span aria-hidden="true" className={cn('shrink-0 text-muted-foreground lg:hidden', column.hideLabelOnMobile && 'hidden')}>{column.header}</span>
-                  <div className={cn('min-w-0 break-words', column.hideLabelOnMobile ? 'w-full' : 'text-right', column.align === 'right' ? 'lg:text-right' : 'lg:text-left')}>{column.cell(item)}</div>
+                  <span aria-hidden="true" className={cn('shrink-0 text-muted-foreground', layout.label, column.hideLabelOnMobile && 'hidden')}>{column.header}</span>
+                  <div className={cn('min-w-0 break-words', column.hideLabelOnMobile ? 'w-full' : 'text-right', column.align === 'right' ? layout.right : layout.left)}>{column.cell(item)}</div>
                 </div>
               ))}
             </div>

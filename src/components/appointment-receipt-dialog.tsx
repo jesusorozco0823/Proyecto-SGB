@@ -66,21 +66,25 @@ export default function AppointmentReceiptDialog({
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!receipt && !error && <p className="text-sm text-muted-foreground">Cargando comprobante…</p>}
         {receipt && (
-          <div className="space-y-3 text-sm">
-            <p><span className="text-muted-foreground">Cliente</span><br />{receipt.client}</p>
-            {receipt.barber && <p><span className="text-muted-foreground">Barbero</span><br />{receipt.barber}</p>}
-            <p><span className="text-muted-foreground">Fecha</span><br />{formatReceiptWhen(receipt.when)}</p>
-            <p><span className="text-muted-foreground">Estado</span><br />{labelStatus(receipt.status)}</p>
-            <ul className="space-y-2">
-              {services.map((service) => (
-                <li key={service.name} className="flex items-start justify-between gap-3">
-                  <span className="min-w-0 break-words">{service.name}</span>
-                  <span>{money(service.price)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="flex justify-between gap-3 font-medium"><span>Total del servicio</span><span>{money(total)}</span></p>
-            <p>Abono: {money(receipt.depositAmount ?? 0)} · {labelDeposit(receipt.depositStatus ?? '')}</p>
+          <div className="space-y-4 text-sm">
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1"><dt className="text-muted-foreground">Cliente</dt><dd className="font-medium break-words">{receipt.client}</dd></div>
+              {receipt.barber && <div className="min-w-0 space-y-1"><dt className="text-muted-foreground">Barbero</dt><dd className="font-medium break-words">{receipt.barber}</dd></div>}
+              <div className="space-y-1"><dt className="text-muted-foreground">Fecha</dt><dd className="font-medium">{formatReceiptWhen(receipt.when)}</dd></div>
+              <div className="space-y-1"><dt className="text-muted-foreground">Estado</dt><dd className="font-medium">{labelStatus(receipt.status)}</dd></div>
+            </dl>
+            <div className="divide-y rounded-lg border bg-background px-3">
+              <ul className="divide-y">
+                {services.map((service) => (
+                  <li key={service.name} className="flex items-start justify-between gap-3 py-2.5">
+                    <span className="min-w-0 break-words">{service.name}</span>
+                    <span className="shrink-0 tabular-nums">{money(service.price)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="flex justify-between gap-3 py-2.5 font-semibold"><span>Total del servicio</span><span className="tabular-nums">{money(total)}</span></p>
+              <p className="flex flex-wrap justify-between gap-x-3 py-2.5"><span className="text-muted-foreground">Abono</span><span className="tabular-nums">{money(receipt.depositAmount ?? 0)} · {labelDeposit(receipt.depositStatus ?? '')}</span></p>
+            </div>
             <Button
               className="w-full"
               variant="secondary"
