@@ -578,3 +578,64 @@ test('la caja muestra los totales del rango y recalcula el corte', async ({ page
   await page.getByRole('button', { name: 'Calcular corte' }).click();
   await expect.poll(() => ranges).toContain('2026-11-01');
 });
+
+test('las opiniones se paginan en cuadrícula y se filtran por calificación', async ({ page }) => {
+  await mockSession(page, adminUser);
+  const items = Array.from({ length: 14 }, (_, index) => ({ id: `f${index}`, appointmentId: `a${index}`, rating: index === 13 ? 2 : 5, comment: `Comentario ${index + 1}.`, user: { displayName: `Cliente ${index + 1}` } }));
+  await page.route('**/api/v1/feedback', (route) => fulfill(route, items));
+  await page.goto('/dashboard/feedback');
+  await expect(page.getByRole('list', { name: 'Opiniones de clientes' }).getByRole('listitem')).toHaveCount(12);
+  await expect(page.getByText('1–12 de 14')).toBeVisible();
+  await page.getByRole('button', { name: '2 estrellas' }).click();
+  await expect(page.getByText('Comentario 14.')).toBeVisible();
+  await page.getByRole('button', { name: '1 estrella' }).click();
+  await expect(page.getByText('Ninguna opinión coincide con ese filtro.')).toBeVisible();
+});
+
+test('el chat mantiene el campo de escritura a la vista y en móvil vuelve a los contactos', async ({ page }) => {
+  await mockSession(page, client);
+  const messages = Array.from({ length: 40 }, (_, index) => ({ id: `m${index}`, body: `Mensaje número ${index + 1}`, mine: index % 2 === 0, read: true, createdAt: '2026-12-10T15:00:00Z' }));
+  await page.route('**/api/v1/messages', (route) => {
+    if (route.request().method() === 'POST') {
+      const saved = { id: 'nuevo', body: route.request().postDataJSON().body, mine: true, read: false, createdAt: '2026-12-10T16:00:00Z' };
+      messages.push(saved);
+      return fulfill(route, saved, 201);
+    }
+    return fulfill(route, [{ id: 'barber-user', displayName: 'Luis Pérez', role: 'barber', incoming: 0, pending: false }]);
+  });
+  await page.route('**/api/v1/messages?*', (route) => fulfill(route, { messages }));
+  await page.goto('/dashboard/messages');
+  await page.getByRole('button', { name: /Luis Pérez/ }).click();
+  await expect(page.getByText('Mensaje número 40')).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Enviar' })).toBeInViewport();
+  await page.getByLabel('Escribe un mensaje').fill('Voy en camino');
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.getByText('Voy en camino')).toBeInViewport();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByLabel('Buscar por nombre')).toBeHidden();
+  await page.getByRole('button', { name: 'Volver a los contactos' }).click();
+  await expect(page.getByLabel('Buscar por nombre')).toBeVisible();
+});
+
+test('el inicio del administrador descarta alertas y la bitácora traduce las acciones', async ({ page }) => {
+  await mockSession(page, adminUser);
+  await page.route('**/api/v1/stock-alerts', (route) => fulfill(route, [{ id: 's1', name: 'Cera', stock: 3 }]));
+  await page.goto('/dashboard');
+  await expect(page.getByRole('link', { name: 'Abrir Caja' })).toBeVisible();
+  await expect(page.getByText('Cera quedó en 3 unidades.')).toBeVisible();
+  await page.getByRole('button', { name: 'Visto' }).click();
+  await expect(page.getByText('No hay alertas de stock pendientes.')).toBeVisible();
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await mockSession(page, { ...adminUser, role: 'superadmin' });
+  await page.route('**/api/v1/audit', (route) => fulfill(route, [{ id: 'e1', at: '2026-12-01T15:00:00.000Z', actor: 'Marta Ruiz', action: 'appointment.cancel', resource: 'a1' }]));
+  await page.goto('/dashboard/audit');
+  await page.getByLabel('Buscar en la bitácora').fill('cancelada');
+  await expect(page.getByRole('cell', { name: 'Cita cancelada' })).toBeVisible();
+  await page.route('**/api/v1/admins', (route) => fulfill(route, [adminUser]));
+  await page.goto('/dashboard/admins');
+  await expect(page.getByRole('cell', { name: '11111111' })).toBeVisible();
+  await page.getByLabel('Buscar administrador').fill('zzz');
+  await expect(page.getByText('Ningún administrador coincide con esa búsqueda.')).toBeVisible();
+});

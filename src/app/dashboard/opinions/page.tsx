@@ -7,9 +7,22 @@ import { MessageSquare } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import type { Appointment } from '@/lib/types';
 import { Button } from '@/components/ui/button';
+import { CompactGrid } from '@/components/ui/compact-list';
 import { RatingStars } from '@/components/ui/rating-stars';
 import { useToast } from '@/hooks/use-toast';
 import FeedbackDialog from '@/components/feedback-dialog';
+
+function VisitSummary({ visit }: { visit: Appointment }) {
+  return (
+    <div className="min-w-0">
+      <p className="break-words font-medium leading-snug">{visit.services?.map((service) => service.name).join(', ') || 'Servicio'}</p>
+      <p className="mt-0.5 text-sm text-muted-foreground">
+        {format(visit.datetime, "d 'de' MMMM, yyyy", { locale: es })}
+        {visit.barber ? ` · ${visit.barber.name}` : ''}
+      </p>
+    </div>
+  );
+}
 
 export default function OpinionsPage() {
   const { toast } = useToast();
@@ -41,54 +54,48 @@ export default function OpinionsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-3xl font-bold font-headline">Opiniones</h1>
-        <p className="text-muted-foreground">Cuéntanos cómo te fue. Solo puedes opinar de una visita ya completada.</p>
+        <h1 className="text-2xl font-bold font-headline sm:text-3xl">Opiniones</h1>
+        <p className="text-sm text-muted-foreground sm:text-base">Cuéntanos cómo te fue. Solo puedes opinar de una visita ya completada.</p>
       </div>
 
-      <section className="space-y-3">
+      <section className="space-y-2">
         <h2 className="text-lg font-semibold">Por opinar</h2>
-        {pending.length === 0 && (
-          <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">No tienes visitas pendientes de opinión.</p>
-        )}
-        <div className="mx-auto w-full max-w-3xl space-y-3">
-          {pending.map((visit) => (
-            <article key={visit.id} className="rounded-2xl border bg-card p-4">
-              <p className="font-medium">{visit.services?.map((service) => service.name).join(', ') || 'Servicio'}</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {format(visit.datetime, "d 'de' MMMM, yyyy", { locale: es })}
-                {visit.barber ? ` · ${visit.barber.name}` : ''}
-              </p>
-              <Button className="mt-4" onClick={() => setWriting(visit)}>
-                <MessageSquare className="mr-2 h-4 w-4" />
+        <CompactGrid
+          label="Visitas por opinar"
+          items={pending}
+          getKey={(visit) => visit.id}
+          pageSize={6}
+          empty="No tienes visitas pendientes de opinión."
+          render={(visit) => (
+            <>
+              <div className="flex-1"><VisitSummary visit={visit} /></div>
+              <Button size="sm" className="self-start" onClick={() => setWriting(visit)}>
+                <MessageSquare />
                 Dejar opinión
               </Button>
-            </article>
-          ))}
-        </div>
+            </>
+          )}
+        />
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-2">
         <h2 className="text-lg font-semibold">Ya opinaste</h2>
-        {written.length === 0 && <p className="text-sm text-muted-foreground">Todavía no has dejado opiniones.</p>}
-        <div className="mx-auto w-full max-w-3xl space-y-3">
-          {written.map((visit) => (
-            <article key={visit.id} className="rounded-2xl border bg-card p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-medium">{visit.services?.map((service) => service.name).join(', ') || 'Servicio'}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {format(visit.datetime, "d 'de' MMMM, yyyy", { locale: es })}
-                    {visit.barber ? ` · ${visit.barber.name}` : ''}
-                  </p>
-                </div>
-                <RatingStars value={visit.rating ?? 0} readOnly size="sm" />
-              </div>
-              {visit.comment && <p className="mt-3 text-sm text-muted-foreground">{visit.comment}</p>}
-            </article>
-          ))}
-        </div>
+        <CompactGrid
+          label="Opiniones enviadas"
+          items={written}
+          getKey={(visit) => visit.id}
+          pageSize={6}
+          empty="Todavía no has dejado opiniones."
+          render={(visit) => (
+            <>
+              <VisitSummary visit={visit} />
+              <RatingStars value={visit.rating ?? 0} readOnly size="sm" />
+              {visit.comment && <p className="break-words text-sm text-muted-foreground">{visit.comment}</p>}
+            </>
+          )}
+        />
       </section>
 
       {writing && (
