@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api-client';
 import type { Appointment } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { CompactList, type CompactColumn } from '@/components/ui/compact-list';
+import { FilterBar, FilterChips, FilterSelect } from '@/components/ui/filter-bar';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StatusBadge, type StatusTone } from '@/components/ui/status-badge';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -57,6 +59,7 @@ export default function AppointmentsPage() {
     const [day, setDay] = useState(todayKey);
     const [showAll, setShowAll] = useState(false);
     const [onlyPending, setOnlyPending] = useState(false);
+    const [waitlistCount, setWaitlistCount] = useState<number | null>(null);
 
     useEffect(() => {
         if (!role) return;
@@ -174,7 +177,7 @@ export default function AppointmentsPage() {
     const appointmentActions = (appt: Appointment) => (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button aria-haspopup="true" size="icon" variant="ghost" className="h-11 w-11 shrink-0">
+                <Button aria-haspopup="true" size="icon" variant="ghost" className="h-10 w-10 shrink-0 md:h-9 md:w-9">
                     <MoreHorizontal className="h-4 w-4" />
                     <span className="sr-only">Alternar menú</span>
                 </Button>
@@ -182,7 +185,6 @@ export default function AppointmentsPage() {
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Acciones</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => setViewingAppointment(appt)}>Ver Detalles</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setReceiptAppointmentId(appt.id)}>Comprobante</DropdownMenuItem>
                 {(role === 'admin' || role === 'barber') && appt.status === 'scheduled' && <DropdownMenuItem onSelect={() => handleComplete(appt.id)}>Marcar completada</DropdownMenuItem>}
                 {(role === 'admin' || role === 'barber') && appt.status === 'scheduled' && <DropdownMenuItem onSelect={() => runAction(`/api/v1/appointments/${appt.id}/no-show`, 'Inasistencia registrada', (item) => ({ ...item, status: 'no_show' }))}>Marcar inasistencia</DropdownMenuItem>}
                 {role === 'admin' && appt.depositStatus === 'pending' && <DropdownMenuItem onSelect={() => runAction(`/api/v1/appointments/${appt.id}/deposit`, 'Abono confirmado', (item) => ({ ...item, depositStatus: 'paid' }))}>Confirmar abono</DropdownMenuItem>}
@@ -194,116 +196,162 @@ export default function AppointmentsPage() {
         </DropdownMenu>
     );
 
+    const latest = appointments.find((appt) => appt.id === latestId);
+    const isStaff = role === 'admin' || role === 'superadmin';
+    const hasWaitlist = role === 'admin' || role === 'barber';
+    const canAnswer = (appt: Appointment) => role === 'client' && appt.status === 'scheduled' && new Date(appt.datetime).getTime() > Date.now();
+    const actionsWidth = role === 'admin' ? '12rem' : role === 'client' ? '12.5rem' : '2.5rem';
+
+    const columns: CompactColumn<Appointment>[] = [
+        {
+            id: 'when',
+            header: showAll ? 'Fecha y hora' : 'Hora',
+            width: showAll ? '8.5rem' : '5.25rem',
+            hideLabelOnMobile: true,
+            cell: (appt) => (
+                <span className="font-medium tabular-nums">
+                    {showAll && <span className="mr-2 xl:mr-0 xl:block">{format(appt.datetime, "d MMM yyyy", { locale: es })}</span>}
+                    <span className={showAll ? 'whitespace-nowrap text-muted-foreground' : 'whitespace-nowrap'}>{format(appt.datetime, 'h:mm a', { locale: es })}</span>
+                </span>
+            ),
+        },
+        {
+            id: 'service',
+            header: 'Servicio',
+            width: 'minmax(0,1.1fr)',
+            hideLabelOnMobile: true,
+            cell: (appt) => <span className="font-medium">{getAppointmentDetails(appt).services.map((service) => service.name).join(', ') || 'Sin servicio'}</span>,
+        },
+        ...(isStaff || role === 'barber' ? [{
+            id: 'client',
+            header: 'Cliente',
+            cell: (appt: Appointment) => getAppointmentDetails(appt).client?.displayName ?? '—',
+        }] : []),
+        ...(isStaff || role === 'client' ? [{
+            id: 'barber',
+            header: 'Barbero',
+            cell: (appt: Appointment) => <span className="text-muted-foreground">{getAppointmentDetails(appt).barber?.name ?? '—'}</span>,
+        }] : []),
+        {
+            id: 'status',
+            header: 'Estado',
+            width: 'minmax(8rem,1.8fr)',
+            hideLabelOnMobile: true,
+            cell: (appt) => (
+                <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
+                    <StatusBadge tone={statusTone(appt.status, appt.depositStatus)} />
+                    {appt.status === 'scheduled' && <StatusBadge tone={appt.attendance === 'confirmed' ? 'going' : 'unconfirmed'} />}
+                </div>
+            ),
+        },
+        {
+            id: 'actions',
+            header: 'Acciones',
+            width: actionsWidth,
+            align: 'right',
+            hideLabelOnMobile: true,
+            cell: (appt) => (
+                <div className="flex flex-wrap items-center justify-end gap-2 xl:flex-nowrap">
+                    {canAnswer(appt) && (
+                        <>
+                            {appt.attendance !== 'confirmed' && <Button size="sm" onClick={() => void answerAttendance(appt.id, 'confirmed')}>Sí voy</Button>}
+                            <Button size="sm" variant="outline" onClick={() => void answerAttendance(appt.id, 'declined')}>No voy</Button>
+                        </>
+                    )}
+                    {role === 'admin' && appt.client && (
+                        <RepeatVisit appointment={appt} onBooked={() => apiClient.get<Appointment[]>('/api/v1/appointments').then((rows) => setAppointments(rows.map((row) => ({ ...row, datetime: new Date(row.datetime) }))))} />
+                    )}
+                    {appointmentActions(appt)}
+                </div>
+            ),
+        },
+    ];
+
+    const agenda = (
+        <div className="space-y-3">
+            <FilterBar>
+                <FilterChips
+                    label="Día"
+                    value={showAll ? 'all' : day}
+                    options={[
+                        { label: 'Hoy', value: todayKey },
+                        { label: 'Mañana', value: shiftDay(todayKey, 1) },
+                        { label: 'Todos los días', value: 'all' },
+                    ]}
+                    onValueChange={(value) => {
+                        if (value === 'all') {
+                            setShowAll(true);
+                            return;
+                        }
+                        setShowAll(false);
+                        setDay(value);
+                    }}
+                />
+                <Input
+                    type="date"
+                    aria-label="Elegir día"
+                    value={showAll ? '' : day}
+                    onChange={(event) => {
+                        if (!event.target.value) return;
+                        setShowAll(false);
+                        setDay(event.target.value);
+                    }}
+                    className="h-10 sm:w-44"
+                />
+                <FilterSelect
+                    label="Estado"
+                    className="sm:w-48"
+                    value={onlyPending ? 'pending' : 'all'}
+                    options={[
+                        { label: 'Todos los estados', value: 'all' },
+                        { label: 'Solo pendientes', value: 'pending' },
+                    ]}
+                    onValueChange={(value) => setOnlyPending(value === 'pending')}
+                />
+                <p className="text-sm text-muted-foreground xl:ml-auto">{summary}</p>
+            </FilterBar>
+            <CompactList
+                label={pageTitle}
+                items={visible}
+                columns={columns}
+                getKey={(appt) => appt.id}
+                pageSize={12}
+                resetKey={JSON.stringify([day, showAll, onlyPending])}
+                empty={emptyCopy}
+                tableFrom="xl"
+            />
+        </div>
+    );
+
     return (
         <>
-            {(role === 'admin' || role === 'barber') && <WaitlistPanel showBarber={role === 'admin'} />}
-            <Card>
-                <CardHeader>
-                    <CardTitle>{pageTitle}</CardTitle>
-                    <CardDescription>
-                        {pageDescription}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="flex flex-col gap-3 rounded-2xl border bg-background p-3">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="mr-1 text-sm text-muted-foreground">Día</span>
-                                {[
-                                    { label: 'Hoy', value: todayKey },
-                                    { label: 'Mañana', value: shiftDay(todayKey, 1) },
-                                ].map((option) => {
-                                    const selected = !showAll && day === option.value;
-                                    return (
-                                        <Button
-                                            key={option.label}
-                                            type="button"
-                                            variant={selected ? 'default' : 'outline'}
-                                            className="h-10 rounded-full px-4"
-                                            onClick={() => { setShowAll(false); setDay(option.value); }}
-                                        >
-                                            {option.label}
-                                        </Button>
-                                    );
-                                })}
-                                <Input
-                                    type="date"
-                                    aria-label="Elegir día"
-                                    value={showAll ? '' : day}
-                                    onChange={(event) => {
-                                        if (!event.target.value) return;
-                                        setShowAll(false);
-                                        setDay(event.target.value);
-                                    }}
-                                    className="h-10 w-40 rounded-full"
-                                />
-                                <Button type="button" variant={showAll ? 'default' : 'ghost'} className="h-10 rounded-full px-4" onClick={() => setShowAll(true)}>
-                                    Todas
-                                </Button>
-                            </div>
-                            <p className="text-sm text-muted-foreground">{summary}</p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-                            <span className="mr-1 text-sm text-muted-foreground">Estado</span>
-                            <Button
-                                type="button"
-                                variant={onlyPending ? 'default' : 'outline'}
-                                className="h-10 rounded-full px-4"
-                                onClick={() => setOnlyPending(true)}
-                            >
-                                Pendientes
-                            </Button>
-                            <Button
-                                type="button"
-                                variant={onlyPending ? 'ghost' : 'default'}
-                                className="h-10 rounded-full px-4"
-                                onClick={() => setOnlyPending(false)}
-                            >
-                                Todas
-                            </Button>
-                        </div>
+            <div className="space-y-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h1 className="text-2xl font-bold font-headline sm:text-3xl">{pageTitle}</h1>
+                        <p className="text-sm text-muted-foreground sm:text-base">{pageDescription}</p>
                     </div>
-                    {visible.length === 0 && <p className="py-12 text-center text-muted-foreground">{emptyCopy}</p>}
-                    <div className="mx-auto w-full max-w-3xl space-y-3">
-                        {visible.map((appt) => {
-                            const { client, barber, services } = getAppointmentDetails(appt);
-                            return (
-                                <article key={appt.id} className="rounded-2xl border bg-background p-4">
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0 space-y-1">
-                                            <p className="font-medium break-words">{services.map((service) => service.name).join(', ') || 'Sin servicio'}</p>
-                                            <p className="text-sm text-muted-foreground">{format(appt.datetime, "d 'de' MMMM, yyyy 'a las' h:mm a", { locale: es })}</p>
-                                            {(role === 'admin' || role === 'superadmin' || role === 'barber') && client && <p className="text-sm break-words">{client.displayName}</p>}
-                                            {(role === 'admin' || role === 'superadmin' || role === 'client') && barber && <p className="text-sm text-muted-foreground break-words">{barber.name}</p>}
-                                        </div>
-                                        {appointmentActions(appt)}
-                                    </div>
-                                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                                        <StatusBadge tone={statusTone(appt.status, appt.depositStatus)} />
-                                        {appt.status === 'scheduled' && <StatusBadge tone={appt.attendance === 'confirmed' ? 'going' : 'unconfirmed'} />}
-                                    </div>
-                                    {role === 'client' && appt.status === 'scheduled' && new Date(appt.datetime).getTime() > Date.now() && (
-                                        <div className="mt-3 flex gap-2">
-                                            {appt.attendance !== 'confirmed' && <Button size="sm" onClick={() => void answerAttendance(appt.id, 'confirmed')}>Sí voy</Button>}
-                                            <Button size="sm" variant="outline" onClick={() => void answerAttendance(appt.id, 'declined')}>No voy</Button>
-                                        </div>
-                                    )}
-                                    {role === 'client' && appt.id === latestId && (
-                                        <Button asChild variant="secondary" size="sm" className="mt-3">
-                                            <Link href={`/dashboard/book?barber=${appt.barberId}&service=${appt.services?.[0]?.id ?? appt.serviceIds[0]}`}>Igual que la última vez</Link>
-                                        </Button>
-                                    )}
-                                    {role === 'admin' && appt.client && (
-                                        <div className="mt-3">
-                                            <RepeatVisit appointment={appt} onBooked={() => apiClient.get<Appointment[]>('/api/v1/appointments').then((rows) => setAppointments(rows.map((row) => ({ ...row, datetime: new Date(row.datetime) }))))} />
-                                        </div>
-                                    )}
-                                </article>
-                            );
-                        })}
-                    </div>
-                </CardContent>
-            </Card>
+                    {role === 'client' && latest && (
+                        <Button asChild variant="secondary" className="h-10 shrink-0 text-sm">
+                            <Link href={`/dashboard/book?barber=${latest.barberId}&service=${latest.services?.[0]?.id ?? latest.serviceIds[0]}`}>Igual que la última vez</Link>
+                        </Button>
+                    )}
+                </div>
+                {hasWaitlist ? (
+                    <Tabs defaultValue="agenda">
+                        <TabsList className="h-11 rounded-lg border bg-card">
+                            <TabsTrigger value="agenda" className="h-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-4">Citas</TabsTrigger>
+                            <TabsTrigger value="waitlist" className="h-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-4">
+                                Lista de espera{waitlistCount !== null ? ` (${waitlistCount})` : ''}
+                            </TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="agenda" className="mt-3">{agenda}</TabsContent>
+                        <TabsContent value="waitlist" forceMount className="mt-3 data-[state=inactive]:hidden">
+                            <WaitlistPanel showBarber={role === 'admin'} embedded onCountChange={setWaitlistCount} />
+                        </TabsContent>
+                    </Tabs>
+                ) : agenda}
+            </div>
             {feedbackAppointment && (
                 <FeedbackDialog
                     isOpen={!!feedbackAppointment}
@@ -317,6 +365,10 @@ export default function AppointmentsPage() {
                     isOpen={!!viewingAppointment}
                     onOpenChange={() => setViewingAppointment(null)}
                     appointment={viewingAppointment}
+                    onOpenReceipt={() => {
+                        setReceiptAppointmentId(viewingAppointment.id);
+                        setViewingAppointment(null);
+                    }}
                 />
             )}
             {cancellingAppointment && (

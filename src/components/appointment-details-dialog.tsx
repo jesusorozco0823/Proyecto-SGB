@@ -6,8 +6,7 @@ import { Button } from '@/components/ui/button';
 import type { Appointment } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Badge } from './ui/badge';
-import { Separator } from './ui/separator';
+import { StatusBadge } from './ui/status-badge';
 import { formatCop } from '@/lib/money';
 import { RatingStars } from '@/components/ui/rating-stars';
 
@@ -15,20 +14,12 @@ interface AppointmentDetailsDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   appointment: Appointment;
+  onOpenReceipt?: () => void;
 }
 
-export default function AppointmentDetailsDialog({ isOpen, onOpenChange, appointment }: AppointmentDetailsDialogProps) {
+export default function AppointmentDetailsDialog({ isOpen, onOpenChange, appointment, onOpenReceipt }: AppointmentDetailsDialogProps) {
   const services = appointment.services ?? [];
   const totalCost = services.reduce((acc, service) => acc + service.price, 0);
-
-  const getStatusText = (status: 'scheduled' | 'completed' | 'cancelled' | 'no_show') => {
-    switch (status) {
-      case 'completed': return 'Completada';
-      case 'scheduled': return 'Programada';
-      case 'cancelled': return 'Cancelada';
-      case 'no_show': return 'Inasistencia';
-    }
-  }
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -39,54 +30,52 @@ export default function AppointmentDetailsDialog({ isOpen, onOpenChange, appoint
             Resumen de tu cita programada.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div>
-            <h4 className="font-semibold">Barbero</h4>
-            <p className="text-muted-foreground">{appointment.barber?.name}</p>
-          </div>
-          <div>
-            <h4 className="font-semibold">Fecha y Hora</h4>
-            <p className="text-muted-foreground">{format(appointment.datetime, "EEEE, d 'de' MMMM, yyyy 'a las' h:mm a", { locale: es })}</p>
-          </div>
-          <div>
-            <h4 className="font-semibold">Servicios</h4>
-            <ul className="list-disc list-inside text-muted-foreground">
+        <div className="space-y-4 text-sm">
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1">
+              <dt className="text-muted-foreground">Barbero</dt>
+              <dd className="font-medium break-words">{appointment.barber?.name}</dd>
+            </div>
+            <div className="space-y-1">
+              <dt className="text-muted-foreground">Estado</dt>
+              <dd><StatusBadge tone={appointment.status} /></dd>
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <dt className="text-muted-foreground">Fecha y hora</dt>
+              <dd className="font-medium first-letter:uppercase">{format(appointment.datetime, "EEEE, d 'de' MMMM, yyyy 'a las' h:mm a", { locale: es })}</dd>
+            </div>
+          </dl>
+          <div className="rounded-lg border bg-background px-3">
+            <h4 className="sr-only">Servicios</h4>
+            <ul className="divide-y">
               {services.map(s => (
-                <li key={s.id}>{s.name} ({formatCop(s.price)})</li>
+                <li key={s.id} className="flex items-start justify-between gap-3 py-2.5">
+                  <span className="min-w-0 break-words">{s.name}</span>
+                  <span className="shrink-0 tabular-nums">{formatCop(s.price)}</span>
+                </li>
               ))}
             </ul>
+            <div className="flex items-center justify-between gap-3 border-t py-2.5 font-semibold">
+              <h4>Costo total</h4>
+              <p className="text-base tabular-nums">{formatCop(totalCost)}</p>
+            </div>
           </div>
-          <div className="flex justify-between items-center pt-2 border-t">
-            <h4 className="font-semibold">Coste Total</h4>
-            <p className="font-bold text-lg">{formatCop(totalCost)}</p>
-          </div>
-           <div className="flex justify-between items-center">
-            <h4 className="font-semibold">Estado</h4>
-            <Badge variant={appointment.status === 'completed' ? 'default' : appointment.status === 'scheduled' ? 'secondary' : 'destructive'}>
-                {getStatusText(appointment.status)}
-            </Badge>
-          </div>
-           {appointment.status === 'cancelled' && appointment.cancellationReason && (
-            <>
-                <Separator />
-                <div>
-                    <h4 className="font-semibold">Motivo de Cancelación</h4>
-                    <p className="text-muted-foreground italic">"{appointment.cancellationReason}"</p>
-                </div>
-            </>
+          {appointment.status === 'cancelled' && appointment.cancellationReason && (
+            <div className="space-y-1">
+              <h4 className="text-muted-foreground">Motivo de cancelación</h4>
+              <p className="italic break-words">"{appointment.cancellationReason}"</p>
+            </div>
           )}
           {appointment.status === 'completed' && appointment.rating && (
-            <>
-              <Separator />
-              <div>
-                <h4 className="font-semibold mb-2">Tu Opinión</h4>
-                <RatingStars value={appointment.rating ?? 0} readOnly className="mb-2" />
-                <p className="text-muted-foreground italic">"{appointment.comment}"</p>
-              </div>
-            </>
+            <div className="space-y-2">
+              <h4 className="text-muted-foreground">Tu opinión</h4>
+              <RatingStars value={appointment.rating ?? 0} readOnly />
+              <p className="italic break-words">"{appointment.comment}"</p>
+            </div>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
+          {onOpenReceipt && <Button variant="outline" onClick={onOpenReceipt}>Ver comprobante</Button>}
           <Button onClick={() => onOpenChange(false)}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>

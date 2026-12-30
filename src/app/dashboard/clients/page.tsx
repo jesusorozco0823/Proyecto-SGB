@@ -10,7 +10,12 @@ import type { Appointment } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { StatusBadge } from '@/components/ui/status-badge';
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge';
+import { CompactList, type CompactColumn } from '@/components/ui/compact-list';
+import { FilterSearch } from '@/components/ui/filter-bar';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
+import { ArrowLeft } from 'lucide-react';
 
 type ClientHit = {
   id: string;
@@ -44,6 +49,15 @@ type Credit = {
   usedAmount: number;
 };
 
+const creditStatus: Record<string, { tone: StatusTone; label: string }> = {
+  pending_barber: { tone: 'unconfirmed', label: 'Esperando al barbero' },
+  barber_rejected: { tone: 'cancelled', label: 'El barbero no aceptó' },
+  pending_admin: { tone: 'deposit_pending', label: 'Esperando al administrador' },
+  admin_rejected: { tone: 'cancelled', label: 'El administrador no aprobó' },
+  active: { tone: 'going', label: 'Cupo activo' },
+  closed: { tone: 'neutral', label: 'Cupo cerrado' },
+};
+
 function kindLabel(kind: Credit['kind']) {
   return kind === 'prepaid' ? 'Paquete / Tiquetera' : 'Fiado / Saldo a favor';
 }
@@ -57,6 +71,20 @@ function remaining(credit: Credit) {
   }
   return 'Sin cupo definido';
 }
+
+const historyColumns: CompactColumn<Appointment>[] = [
+  { id: 'service', header: 'Servicio', width: 'minmax(0,1.2fr)', hideLabelOnMobile: true, cell: (row) => <span className="font-medium">{row.services?.map((service) => service.name).join(', ') || 'Cita'}</span> },
+  { id: 'when', header: 'Fecha', width: 'minmax(0,1.2fr)', cell: (row) => <span className="text-muted-foreground">{format(new Date(row.datetime), "d MMM yyyy, h:mm a", { locale: es })}</span> },
+  { id: 'barber', header: 'Barbero', cell: (row) => row.barber?.name ?? '—' },
+  { id: 'status', header: 'Estado', width: '7.75rem', cell: (row) => <StatusBadge className="whitespace-nowrap" tone={row.status} /> },
+];
+
+const creditColumns: CompactColumn<Credit>[] = [
+  { id: 'kind', header: 'Tipo', width: 'minmax(0,1.2fr)', hideLabelOnMobile: true, cell: (row) => <span className="font-medium">{kindLabel(row.kind)}</span> },
+  { id: 'barber', header: 'Barbero', cell: (row) => row.barberName },
+  { id: 'remaining', header: 'Disponible', cell: (row) => <span className="text-muted-foreground">{remaining(row)}</span> },
+  { id: 'status', header: 'Estado', width: 'minmax(0,1.2fr)', cell: (row) => <StatusBadge tone={creditStatus[row.status]?.tone ?? 'neutral'} label={creditStatus[row.status]?.label ?? row.status} /> },
+];
 
 export default function ClientsPage() {
   const { toast } = useToast();
@@ -124,113 +152,106 @@ export default function ClientsPage() {
     }
   };
 
+  const open = Boolean(card && selected);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-3xl font-bold font-headline">Clientes</h1>
-        <p className="text-muted-foreground">Busca un cliente, revisa su ficha y bloquea o desbloquea la cuenta.</p>
+        <h1 className="text-2xl font-bold font-headline sm:text-3xl">Clientes</h1>
+        <p className="text-sm text-muted-foreground sm:text-base">Busca un cliente, revisa su ficha y bloquea o desbloquea la cuenta.</p>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Buscar</CardTitle>
-          <CardDescription>Nombre, documento o celular.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <Card className={cn('min-w-0 space-y-3 p-3', open && 'hidden lg:block')}>
           <form
-            className="flex flex-col gap-3 sm:flex-row"
+            className="flex gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               void search();
             }}
           >
-            <Input aria-label="Buscar cliente" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, documento o celular" />
-            <Button type="submit">Buscar</Button>
+            <FilterSearch label="Buscar cliente" className="min-w-0 flex-1 sm:w-auto sm:shrink" value={query} onValueChange={setQuery} placeholder="Nombre, doc. o celular" title="Nombre, documento o celular" />
+            <Button type="submit" className="h-10 shrink-0 px-3 text-sm">Buscar</Button>
           </form>
-          {hits.length === 0 && <p className="text-sm text-muted-foreground">No hay clientes con esa búsqueda.</p>}
-          <ul className="space-y-2">
-            {hits.map((hit) => (
-              <li key={hit.id}>
-                <button
-                  type="button"
-                  onClick={() => void openClient(hit)}
-                  className="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border bg-background p-3 text-left text-sm hover:border-primary"
-                >
-                  <span>
-                    <span className="font-medium">{hit.displayName}</span>
-                    <span className="block text-muted-foreground">{hit.documentNumber}{hit.phone ? ` · ${hit.phone}` : ''}</span>
-                  </span>
-                  {hit.blocked && <StatusBadge tone="cancelled" label="Bloqueado" />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+          {hits.length === 0 && <p className="p-3 text-sm text-muted-foreground">No hay clientes con esa búsqueda.</p>}
+          {hits.length > 0 && (
+            <ul aria-label="Resultados" className="-m-1 space-y-1 p-1 lg:max-h-[max(24rem,calc(100dvh-17rem))] lg:overflow-y-auto">
+              {hits.map((hit) => {
+                const active = open && selected?.id === hit.id;
+                return (
+                  <li key={hit.id}>
+                    <button
+                      type="button"
+                      aria-current={active ? 'true' : undefined}
+                      onClick={() => void openClient(hit)}
+                      className={cn(
+                        'flex min-h-14 w-full items-center justify-between gap-2 rounded-lg border border-transparent px-3 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        active && 'border-primary bg-secondary hover:bg-secondary',
+                      )}
+                    >
+                      <span className="min-w-0 break-words">
+                        <span className="block font-medium">{hit.displayName}</span>
+                        {!active && <span className="block text-muted-foreground">{hit.documentNumber}{hit.phone ? ` · ${hit.phone}` : ''}</span>}
+                      </span>
+                      {hit.blocked && !active && <StatusBadge tone="cancelled" label="Bloqueado" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
 
-      {card && selected && (
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{card.displayName}</CardTitle>
-              <CardDescription>
-                {selected.documentNumber}
-                {card.phone ? ` · ${card.phone}` : ''}
-                {` · ${card.noShowCount} inasistencias`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-sm">Preferencias: {card.preferences.join(', ') || 'sin preferencias'}</p>
-              {card.blocked ? (
-                <div className="space-y-3">
-                  <p className="text-sm">Bloqueado{card.blockReason ? `: ${card.blockReason}` : '.'}</p>
-                  <Button variant="secondary" onClick={() => void unblock()}>Desbloquear</Button>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <Input aria-label="Motivo del bloqueo" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Motivo del bloqueo" />
-                  <Button variant="destructive" onClick={() => void block()}>Bloquear</Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+        {!open && (
+          <p className="hidden rounded-lg border bg-card p-12 text-center text-sm text-muted-foreground lg:block">Elige un cliente para ver su ficha.</p>
+        )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Crédito y saldo</CardTitle>
-              <CardDescription>Cupos que el administrador ya puede ver.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {credits.length === 0 && <p className="text-sm text-muted-foreground">Este cliente no tiene crédito visible.</p>}
-              {credits.map((credit) => (
-                <div key={credit.id} className="rounded-2xl border bg-background p-3 text-sm">
-                  <p className="font-medium">{kindLabel(credit.kind)} · {credit.barberName}</p>
-                  <p className="text-muted-foreground">{remaining(credit)} · {credit.status === 'active' ? 'activo' : credit.status}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+        {card && selected && (
+          <div className="min-w-0 space-y-3">
+            <Button type="button" variant="outline" size="sm" className="lg:hidden" onClick={() => { setCard(null); setSelected(null); }}>
+              <ArrowLeft />
+              Volver a la lista
+            </Button>
+            <Card>
+              <CardHeader className="p-4 pb-3">
+                <CardTitle className="break-words text-xl">{card.displayName}</CardTitle>
+                <CardDescription>
+                  {selected.documentNumber}
+                  {card.phone ? ` · ${card.phone}` : ''}
+                  {` · ${card.noShowCount} ${card.noShowCount === 1 ? 'inasistencia' : 'inasistencias'}`}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 p-4 pt-0 xl:flex-row xl:items-center xl:justify-between">
+                <p className="min-w-0 break-words text-sm"><span className="text-muted-foreground">Preferencias:</span> {card.preferences.join(', ') || 'sin preferencias'}</p>
+                {card.blocked ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge tone="cancelled" label="Bloqueado" />
+                    {card.blockReason && <p className="min-w-0 break-words text-sm">{card.blockReason}</p>}
+                    <Button variant="secondary" className="h-10 text-sm" onClick={() => void unblock()}>Desbloquear</Button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2 xl:w-96 xl:shrink-0">
+                    <Input className="h-10 min-w-0" aria-label="Motivo del bloqueo" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Motivo del bloqueo" />
+                    <Button variant="destructive" className="h-10 shrink-0 text-sm" onClick={() => void block()}>Bloquear</Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Historial de citas</CardTitle>
-              <CardDescription>Citas de este cliente en el salón.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {appointments.length === 0 && <p className="text-sm text-muted-foreground">Todavía no tiene citas.</p>}
-              {appointments.map((appointment) => (
-                <div key={appointment.id} className="rounded-2xl border bg-background p-3 text-sm">
-                  <p className="font-medium">{appointment.services?.map((service) => service.name).join(', ') || 'Cita'}</p>
-                  <p className="text-muted-foreground">
-                    {format(new Date(appointment.datetime), "d 'de' MMMM yyyy, h:mm a", { locale: es })}
-                    {appointment.barber ? ` · ${appointment.barber.name}` : ''}
-                    {` · ${appointment.status}`}
-                  </p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            <Tabs defaultValue="history">
+              <TabsList className="h-11 rounded-lg border bg-card">
+                <TabsTrigger value="history" className="h-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Historial ({appointments.length})</TabsTrigger>
+                <TabsTrigger value="credit" className="h-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Crédito y saldo ({credits.length})</TabsTrigger>
+              </TabsList>
+              <TabsContent value="history" className="mt-3">
+                <CompactList label="Historial de citas" items={appointments} columns={historyColumns} getKey={(row) => row.id} pageSize={8} resetKey={selected.id} tableFrom="xl" empty="Todavía no tiene citas." />
+              </TabsContent>
+              <TabsContent value="credit" className="mt-3">
+                <CompactList label="Crédito y saldo" items={credits} columns={creditColumns} getKey={(row) => row.id} pageSize={8} resetKey={selected.id} tableFrom="xl" empty="Este cliente no tiene crédito visible." />
+              </TabsContent>
+            </Tabs>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

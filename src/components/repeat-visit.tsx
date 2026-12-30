@@ -5,6 +5,7 @@ import { apiClient } from '@/lib/api-client';
 import type { Appointment } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 
@@ -58,12 +59,20 @@ export function RepeatVisit({ appointment, onBooked }: { appointment: Appointmen
             <DialogTitle>Reservar lo mismo</DialogTitle>
             <DialogDescription>{appointment.client.displayName} · {appointment.services?.[0]?.name ?? 'El servicio de la última cita'}</DialogDescription>
           </DialogHeader>
-          <Input type="date" value={date} onChange={(event) => setDate(event.target.value)} aria-label="Día del nuevo turno" />
-          <div className="grid grid-cols-2 gap-2">
-            {turns.map((turn) => (
-              <Button key={turn.id} variant="outline" disabled={busy} onClick={() => void book(turn.id)}>{turn.start}</Button>
-            ))}
+          <div className="space-y-2">
+            <Label htmlFor={`repeat-${appointment.id}`} className="text-sm">Día del nuevo turno</Label>
+            <Input id={`repeat-${appointment.id}`} type="date" value={date} onChange={(event) => setDate(event.target.value)} className="h-10 sm:w-48" />
           </div>
+          {turns.length > 0 && (
+            <div className="space-y-2">
+              <p id={`repeat-turns-${appointment.id}`} className="text-sm font-medium leading-none">Turno</p>
+              <div role="group" aria-labelledby={`repeat-turns-${appointment.id}`} className="-m-1 grid max-h-72 grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">
+                {turns.map((turn) => (
+                  <Button key={turn.id} variant="outline" className="h-10 px-2 text-sm tabular-nums" disabled={busy} onClick={() => void book(turn.id)}>{turn.start}</Button>
+                ))}
+              </div>
+            </div>
+          )}
           {turns.length === 0 && <p className="text-sm text-muted-foreground">No hay turnos de ese servicio ese día.</p>}
         </DialogContent>
       </Dialog>

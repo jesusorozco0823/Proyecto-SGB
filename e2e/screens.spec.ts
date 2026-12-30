@@ -358,3 +358,74 @@ test('los campos de fecha tienen bordes suaves, ancho suficiente y el icono a la
   expect(style.padding).toBeGreaterThanOrEqual(12);
   expect(style.width).toBeGreaterThanOrEqual(176);
 });
+
+const agendaAppointment = (id: string, status: string) => ({
+  id,
+  userId: client.id,
+  barberId: barber.id,
+  serviceIds: [service.id],
+  datetime: new Date().toISOString(),
+  status,
+  attendance: 'pending',
+  depositStatus: 'paid',
+  depositAmount: 0,
+  client: { id: client.id, displayName: client.displayName },
+  barber: { id: barber.id, name: barber.name },
+  services: [{ id: service.id, name: service.name, duration: 30, price: 25000, description: service.description }],
+});
+
+test('la agenda filtra citas, abre el comprobante desde el detalle y separa la lista de espera', async ({ page }) => {
+  await mockSession(page, adminUser);
+  await page.route('**/api/v1/appointments', (route) => fulfill(route, [agendaAppointment('a1', 'scheduled'), agendaAppointment('a2', 'completed')]));
+  await page.route('**/api/v1/waitlist', (route) => fulfill(route, [{ id: 'w1', date: '2026-12-31', status: 'waiting', createdAt: '', clientName: 'Sara Díaz', clientPhone: null, barberName: barber.name, serviceName: service.name }]));
+  await page.route('**/api/v1/appointments/a1/receipt', (route) => fulfill(route, { kind: 'appointment', client: client.displayName, when: new Date().toISOString(), services: [{ name: service.name, price: 25000 }], status: 'scheduled', depositStatus: 'paid' }));
+  await page.goto('/dashboard/appointments');
+
+  const table = page.getByRole('table', { name: 'Todas las Citas' });
+  await expect(table.getByText('Completada')).toBeVisible();
+  await expect(page.getByText('Sara Díaz')).toBeHidden();
+  await page.getByRole('combobox', { name: 'Estado' }).click();
+  await page.getByRole('option', { name: 'Solo pendientes' }).click();
+  await expect(table.getByText('Completada')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Reservar lo mismo' }).click();
+  await expect(page.getByLabel('Día del nuevo turno')).toBeVisible();
+  await expect(page.getByRole('button', { name: '09:00' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Alternar menú' }).click();
+  await page.getByRole('menuitem', { name: 'Ver Detalles' }).click();
+  await page.getByRole('button', { name: 'Ver comprobante' }).click();
+  await expect(page.getByRole('button', { name: 'Imprimir' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('tab', { name: 'Lista de espera (1)' }).click();
+  await expect(page.getByRole('cell', { name: 'Sara Díaz' })).toBeVisible();
+});
+
+test('la ficha del cliente muestra historial y crédito con estados en español', async ({ page }) => {
+  await mockSession(page, adminUser);
+  await page.route('**/api/v1/clients?*', (route) => fulfill(route, [{ ...client, blocked: false }]));
+  await page.route('**/api/v1/clients/client-1/card', (route) => fulfill(route, { ...client, blocked: false, blockReason: null, noShowCount: 1, visits: [] }));
+  await page.route('**/api/v1/appointments', (route) => fulfill(route, [agendaAppointment('a1', 'scheduled')]));
+  await page.route('**/api/v1/credits', (route) => fulfill(route, { requests: [{ id: 'c1', clientId: client.id, barberName: barber.name, kind: 'owed', status: 'pending_admin', measure: null, limitCuts: null, limitAmount: null, usedCuts: 0, usedAmount: 0 }] }));
+  await page.goto('/dashboard/clients');
+
+  await page.getByRole('button', { name: /Ana Gómez/ }).click();
+  await expect(page.getByRole('table', { name: 'Historial de citas' }).getByText('Programada')).toBeVisible();
+  await page.getByRole('tab', { name: 'Crédito y saldo (1)' }).click();
+  await expect(page.getByText('Esperando al administrador')).toBeVisible();
+});
+
+test('los recordatorios resumen la cita y permiten ver el mensaje completo', async ({ page }) => {
+  await mockSession(page, adminUser);
+  const message = 'Hola Ana Gómez, ¿confirmas tu cita del 2026-12-31 a las 10:00 a. m. con Luis Pérez? Responde en SGB: Sí voy o No voy.';
+  await page.route('**/api/v1/reminders?*', (route) => fulfill(route, [{ id: 'r1', client: 'Ana Gómez', phone: '3001234567', service: 'Corte clásico', message, whatsapp: 'https://wa.me/3001234567' }]));
+  await page.goto('/dashboard/reminders');
+
+  await expect(page.getByLabel('Día de las citas')).toBeVisible();
+  await expect(page.getByRole('cell', { name: '10:00 a. m.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute('href', 'https://wa.me/3001234567');
+  await page.getByRole('button', { name: 'Ver mensajes completos' }).click();
+  await expect(page.getByText(message)).toBeVisible();
+});
