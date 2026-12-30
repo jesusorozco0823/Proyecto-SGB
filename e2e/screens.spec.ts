@@ -565,11 +565,15 @@ test('la caja muestra los totales del rango y recalcula el corte', async ({ page
   const ranges: string[] = [];
   await page.route('**/api/v1/cash-cut?*', (route) => {
     ranges.push(new URL(route.request().url()).searchParams.get('from') ?? '');
-    return fulfill(route, { serviceTotal: 100000, commission: 40000, productTotal: 20000, completedServices: 4, services: [{ name: service.name, count: 4, total: 100000 }] });
+    return fulfill(route, { serviceTotal: 100000, commission: 40000, productTotal: 20000, completedServices: 4, services: [{ name: 'Corte de Pelo Clásico, Arreglo de Barba y Perfilado', count: 4, total: 100000 }] });
   });
   await page.route('**/api/v1/stats/trend?*', (route) => fulfill(route, { days: 7, points: [{ date: '2026-12-10', income: 100000, appointments: 4 }] }));
   await page.goto('/dashboard/cash');
   await expect(page.getByText('Servicios completados', { exact: true })).toBeVisible();
+  const label = page.getByTitle('Corte de Pelo Clásico, Arreglo de Barba y Perfilado');
+  await expect(label).toBeVisible();
+  const inside = await label.evaluate((node) => node.getBoundingClientRect().left >= node.closest('svg')!.getBoundingClientRect().left);
+  expect(inside).toBe(true);
   await page.getByLabel('Desde').fill('2026-11-01');
   await page.getByRole('button', { name: 'Calcular corte' }).click();
   await expect.poll(() => ranges).toContain('2026-11-01');

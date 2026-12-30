@@ -36,6 +36,21 @@ function monthRange() {
   return { from: stamp(new Date(today.getFullYear(), today.getMonth(), 1)), to: stamp(today) };
 }
 
+const LABEL_WIDTH = 140;
+const LABEL_HEIGHT = 32;
+
+// Texto HTML limitado a dos líneas: el eje SVG recorta los nombres largos por la izquierda.
+function ServiceTick({ x = 0, y = 0, payload }: { x?: number; y?: number; payload?: { value: string } }) {
+  const name = String(payload?.value ?? '');
+  return (
+    <foreignObject x={x - LABEL_WIDTH + 8} y={y - LABEL_HEIGHT / 2} width={LABEL_WIDTH - 8} height={LABEL_HEIGHT}>
+      <div title={name} className="flex h-full items-center justify-end text-right text-xs leading-4 text-muted-foreground">
+        <span className="line-clamp-2 break-words">{name}</span>
+      </div>
+    </foreignObject>
+  );
+}
+
 export default function CashPage() {
   const initial = monthRange();
   const [from, setFrom] = useState(initial.from);
@@ -133,11 +148,11 @@ export default function CashPage() {
           </CardHeader>
           <CardContent className="p-4 pt-0">
             {serviceData.length > 0 ? (
-              <ChartContainer config={serviceChartConfig} className="aspect-[4/3] h-[200px] w-full min-w-0">
+              <ChartContainer config={serviceChartConfig} className="aspect-auto w-full min-w-0" style={{ height: Math.max(200, serviceData.length * 40 + 40) }}>
                 <BarChart data={serviceData} layout="vertical" margin={{ left: 4, right: 12, top: 8 }}>
                   <CartesianGrid horizontal={false} />
-                  <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
-                  <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={110} tick={{ fontSize: 11 }} />
+                  <XAxis type="number" tickLine={false} axisLine={false} minTickGap={12} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
+                  <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={LABEL_WIDTH} interval={0} tick={<ServiceTick />} />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <Bar dataKey="total" fill="hsl(var(--chart-3))" radius={6} maxBarSize={40} />
                 </BarChart>
