@@ -46,7 +46,7 @@ export default function Header() {
                             <span className="sr-only">Alternar menú de navegación</span>
                         </Button>
                     </SheetTrigger>
-                    <SheetContent side="left" className="w-[min(280px,85vw)] overflow-y-auto p-0 pt-8">
+                    <SheetContent side="left" className="flex h-full w-[min(280px,85vw)] flex-col overflow-hidden p-0 pt-8">
                         <SidebarContent onNavigate={() => setMenuOpen(false)} />
                     </SheetContent>
                 </Sheet>
