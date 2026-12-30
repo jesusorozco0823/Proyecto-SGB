@@ -51,7 +51,8 @@ function freeHours(candidates: string[], duration: number, busy: { start: string
 
 function shortDay(date: string) {
   const [year, month, day] = date.split('-').map(Number);
-  return new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(year, month - 1, day));
+  const label = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(year, month - 1, day));
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 export default function TurnsPage() {
@@ -131,46 +132,47 @@ export default function TurnsPage() {
       </div>
 
       {!board && <p className="text-sm text-muted-foreground">Cargando turnos…</p>}
-      {board && board.days.length === 0 && <p className="text-sm text-muted-foreground">Todavía no hay un horario cargado.</p>}
+      {board && board.days.length === 0 && <p className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">Todavía no hay un horario cargado.</p>}
 
       {board && board.days.length > 0 && (
         <>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div role="group" aria-label="Días" className="-m-1 flex gap-2 overflow-x-auto p-1 lg:m-0 lg:flex-wrap lg:overflow-visible lg:p-0">
             {board.days.map((day) => (
               <button
                 key={day.date}
                 type="button"
+                aria-pressed={day.date === date}
                 onClick={() => { setDate(day.date); setStart(''); }}
                 className={cn(
-                  'shrink-0 rounded-full border px-3 py-2 text-sm capitalize',
-                  day.date === date ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground',
+                  'flex min-w-[7rem] shrink-0 flex-col items-start rounded-lg border px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                  day.date === date ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-accent',
                 )}
               >
-                {shortDay(day.date)} · {day.closed ? 'cerrado' : `${day.turns.length} libres`}
+                <span className="font-medium">{shortDay(day.date)}</span>
+                <span className={cn('text-xs', day.date !== date && 'text-muted-foreground')}>{day.closed ? 'Cerrado' : `${day.turns.length} ${day.turns.length === 1 ? 'libre' : 'libres'}`}</span>
               </button>
             ))}
           </div>
 
-          {selectedDay?.closed && <p className="text-sm text-muted-foreground">Este día está cerrado.</p>}
-          {selectedDay && !selectedDay.closed && selectedDay.turns.length === 0 && <p className="text-sm text-muted-foreground">No quedan turnos libres.</p>}
-          {selectedDay && !selectedDay.closed && (
-            <div className="mx-auto w-full max-w-3xl space-y-3">
+          {selectedDay?.closed && <p className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">Este día está cerrado.</p>}
+          {selectedDay && !selectedDay.closed && selectedDay.turns.length === 0 && <p className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">No quedan turnos libres.</p>}
+          {selectedDay && !selectedDay.closed && selectedDay.turns.length > 0 && (
+            <ul aria-label="Turnos libres" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
               {selectedDay.turns.map((turn) => (
-                <article key={turn.id} className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-4">
-                  <div className="min-w-0 space-y-2">
-                    <p className="flex items-center gap-2 font-medium"><Clock className="h-4 w-4 text-primary" />{turn.start} – {turn.end}</p>
-                    <div className="flex flex-wrap gap-2">
-                      <StatusBadge tone="service" label={turn.name} />
-                      {turn.isExtra && <StatusBadge tone="extra" />}
-                    </div>
+                <li key={turn.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border bg-card py-2 pl-3 pr-1.5">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold tabular-nums"><Clock aria-hidden className="h-4 w-4 shrink-0 text-primary" />{turn.start} – {turn.end}</p>
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                      <span className="min-w-0 break-words">{turn.name}</span>
+                      {turn.isExtra && <StatusBadge tone="extra" className="px-2 py-0" />}
+                    </p>
                   </div>
-                  <Button size="sm" variant="outline" className="shrink-0 text-destructive" onClick={() => setPendingId(turn.id)}>
+                  <Button size="icon" variant="ghost" className="h-10 w-10 text-destructive hover:text-destructive" title="Quitar" aria-label={`Quitar turno de ${turn.start}`} onClick={() => setPendingId(turn.id)}>
                     <Trash2 className="h-4 w-4" />
-                    Quitar
                   </Button>
-                </article>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </>
       )}

@@ -429,3 +429,83 @@ test('los recordatorios resumen la cita y permiten ver el mensaje completo', asy
   await page.getByRole('button', { name: 'Ver mensajes completos' }).click();
   await expect(page.getByText(message)).toBeVisible();
 });
+
+test('el asistente de reserva muestra el calendario en español y mantiene las acciones a la vista', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const turns = Array.from({ length: 30 }, (_, index) => ({ id: `t${index}`, start: `${String(8 + Math.floor(index / 4)).padStart(2, '0')}:${String((index % 4) * 15).padStart(2, '0')}`, end: '20:00', isExtra: false }));
+  await page.route('**/api/v1/public/barbers', (route) => fulfill(route, [barber]));
+  await page.route('**/api/v1/public/barbers/b1/services', (route) => fulfill(route, [service]));
+  await page.route('**/api/v1/public/barbers/b1/turns**', (route) => fulfill(route, { turns, closed: false, depositAmount: 15000 }));
+  await page.goto('/reservar');
+
+  const next = page.getByRole('button', { name: 'Siguiente' });
+  await expect(page.getByRole('list', { name: 'Pasos' }).getByText('Turno')).toBeVisible();
+  await page.getByRole('button', { name: /Luis Pérez/ }).click();
+  await next.click();
+  await page.getByRole('button', { name: /Corte clásico/ }).click();
+  await next.click();
+  await expect(page.getByRole('button', { name: 'Avanzar un mes' })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(next).toBeInViewport();
+  await page.getByRole('button', { name: '08:00 a 20:00' }).click();
+  await next.click();
+  await expect(page.getByText('Luis Pérez')).toBeVisible();
+  await expect(page.getByText('08:00 a 20:00')).toBeVisible();
+});
+
+test('el barbero agrega un servicio desde un modal y elige el turno extra antes de la lista', async ({ page }) => {
+  await mockSession(page, barberUser);
+  const created = { ...service, id: 's2', name: 'Barba' };
+  let services = [service];
+  await page.route('**/api/v1/barbers/me/services', (route) => {
+    if (route.request().method() === 'POST') {
+      services = [service, created];
+      return fulfill(route, created, 201);
+    }
+    return fulfill(route, services);
+  });
+  await page.route('**/api/v1/barbers/me/schedule/preview', (route) => {
+    const chosen = Boolean(route.request().postDataJSON().extraServiceId);
+    return fulfill(route, {
+      needsCounts: false, needsSpecialTime: false, suggestions: [], remainderMinutes: 15, groups: [], effectiveClose: '05:00 PM',
+      extra: chosen ? { extensionMinutes: 15, departure: '05:15 PM', start: '04:45 PM', end: '05:15 PM' } : null,
+      turns: [{ start: '08:00 AM', end: '08:30 AM', serviceId: 's2', isExtra: false }],
+    });
+  });
+  await page.goto('/dashboard/schedule');
+
+  await expect(page.getByLabel('Apertura')).toHaveText('08:00 AM');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: 'Nuevo servicio' }).click();
+  await page.getByLabel('Nombre').fill('Barba');
+  await page.getByRole('button', { name: 'Agregar servicio' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('1 de 2 seleccionados')).toBeVisible();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+
+  const extra = page.getByLabel(/Qué servicio va en el turno extra/);
+  const extraBox = await extra.boundingBox();
+  const turnBox = await page.getByText('08:00 AM – 08:30 AM').boundingBox();
+  expect(extraBox!.y).toBeLessThan(turnBox!.y);
+  await expect(page.getByRole('button', { name: 'Guardar agenda' })).toBeDisabled();
+  await extra.click();
+  await page.getByRole('option', { name: /Barba/ }).click();
+  await expect(page.getByRole('button', { name: 'Guardar agenda' })).toBeEnabled();
+});
+
+test('los turnos del día se pueden quitar y el mes muestra los totales primero', async ({ page }) => {
+  await mockSession(page, barberUser);
+  await page.route('**/api/v1/barbers/me/open-days', (route) => fulfill(route, {
+    weekLoaded: true, services: [service],
+    days: [{ date: '2026-12-31', label: 'jueves', closed: false, open: '08:00 AM', close: '05:00 PM', lunchStart: '12:00 PM', lunchEnd: '01:00 PM', occupied: [], turns: [{ id: 't1', start: '09:00 AM', end: '09:30 AM', name: service.name, isExtra: false }] }],
+  }));
+  await page.goto('/dashboard/turns');
+  await expect(page.getByRole('button', { name: /1 libre$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Quitar turno de 09:00 AM' }).click();
+  await expect(page.getByRole('heading', { name: 'Quitar este turno' })).toBeVisible();
+
+  await page.route('**/api/v1/cash-cut?*', (route) => fulfill(route, { completedServices: 1, serviceTotal: 25000, commission: 10000, commissionPercent: 40, services: [{ name: service.name, count: 1, total: 25000 }], cuts: [{ id: 'c1', when: '2026-12-10T15:00:00Z', client: 'Ana Gómez', service: service.name, price: 25000 }] }));
+  await page.goto('/dashboard/month');
+  await expect(page.getByRole('table', { name: 'Cada recorte' }).getByText('Ana Gómez')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading').nth(1)).toHaveText('Plata del mes');
+});

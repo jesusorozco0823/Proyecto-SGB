@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Check, User, Scissors, Calendar as CalendarIcon, type LucideIcon } from 'lucide-react';
 import { StepWizard } from '@/components/ui/step-wizard';
-import { cn } from '@/lib/utils';
+import { BookingSummary, ServiceChoice, TurnPicker, choiceClass } from '@/components/booking-steps';
 import { useToast } from '@/hooks/use-toast';
 import { formatCop } from '@/lib/money';
 import { format } from 'date-fns';
@@ -134,14 +134,15 @@ function BookingPage() {
   const currentStepIndex = steps.findIndex((item) => item.id === step);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-3xl font-bold font-headline">Reservar una cita</h1>
-        <p className="text-muted-foreground">Elige un barbero, un servicio y uno de sus turnos.</p>
+        <h1 className="text-2xl font-bold font-headline sm:text-3xl">Reservar una cita</h1>
+        <p className="text-sm text-muted-foreground sm:text-base">Elige un barbero, un servicio y uno de sus turnos.</p>
       </div>
       {lastVisit && step === 'barber' && (
         <Button
           variant="secondary"
+          className="h-auto min-h-11 max-w-full whitespace-normal text-left text-sm"
           onClick={() => {
             setSelectedBarber(lastVisit.barberId);
             setSelectedService(lastVisit.serviceId);
@@ -169,59 +170,48 @@ function BookingPage() {
         busy={isLoading}
       >
           {step === 'barber' && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {barbers.map((item) => (
-                <button key={item.id} onClick={() => { setSelectedBarber(item.id); setSelectedService(null); setSelectedTurn(null); }} className={cn('rounded-lg border p-4 text-left hover:border-primary', selectedBarber === item.id && 'border-primary ring-2 ring-primary')}>
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-16 w-16"><AvatarImage src={item.imageUrl} /><AvatarFallback>{item.name.charAt(0)}</AvatarFallback></Avatar>
-                    <div>
+                <button key={item.id} type="button" aria-pressed={selectedBarber === item.id} onClick={() => { setSelectedBarber(item.id); setSelectedService(null); setSelectedTurn(null); }} className={choiceClass(selectedBarber === item.id)}>
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-12 w-12 shrink-0"><AvatarImage src={item.imageUrl} /><AvatarFallback>{item.name.charAt(0)}</AvatarFallback></Avatar>
+                    <div className="min-w-0 break-words">
                       <p className="font-semibold">{item.name}</p>
                       <p className="text-sm text-muted-foreground">{item.skills.slice(0, 2).join(', ')}</p>
                     </div>
-                    {selectedBarber === item.id && <Check className="ml-auto text-primary" />}
+                    {selectedBarber === item.id && <Check className="ml-auto h-5 w-5 shrink-0 text-primary" />}
                   </div>
                 </button>
               ))}
             </div>
           )}
           {step === 'service' && (
-            <div className="space-y-3">
-              {offerings.length === 0 && <p className="text-muted-foreground">Este barbero todavía no publicó servicios.</p>}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {offerings.length === 0 && <p className="text-muted-foreground md:col-span-full">Este barbero todavía no publicó servicios.</p>}
               {offerings.map((item) => (
-                <button key={item.id} onClick={() => { setSelectedService(item.id); setSelectedTurn(null); }} className={cn('flex w-full items-start justify-between rounded-lg border p-4 text-left hover:border-primary', selectedService === item.id && 'border-primary ring-2 ring-primary')}>
-                  <span>
-                    <span className="block font-semibold">{item.name}</span>
-                    <span className="block text-sm text-muted-foreground">{item.description || (item.isSpecial ? 'Servicio especial' : 'Servicio del barbero')}</span>
-                  </span>
-                  <span className="text-right text-sm text-muted-foreground">{formatCop(item.price)} · {item.durationMinutes} min</span>
-                </button>
+                <ServiceChoice key={item.id} name={item.name} description={item.description || (item.isSpecial ? 'Servicio especial' : 'Servicio del barbero')} price={item.price} minutes={item.durationMinutes} selected={selectedService === item.id} onSelect={() => { setSelectedService(item.id); setSelectedTurn(null); }} />
               ))}
             </div>
           )}
           {step === 'datetime' && (
-            <div className="grid gap-8 md:grid-cols-2">
-              <Calendar mode="single" selected={selectedDate} onSelect={(date) => { setSelectedDate(date); setSelectedTurn(null); }} className="self-start rounded-md border" disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))} />
-              <div className="grid grid-cols-2 gap-2 self-start">
-                {turns.map((turn) => (
-                  <Button key={turn.id} variant={selectedTurn?.id === turn.id ? 'default' : 'outline'} onClick={() => setSelectedTurn(turn)}>
-                    {turn.start}{turn.isExtra ? ' · extra' : ''}
-                  </Button>
-                ))}
-                {depositAmount > 0 && <p className="col-span-2 text-sm text-muted-foreground">Esta reserva pide un abono de {formatCop(depositAmount)} para apartar la cita. El salón lo confirma.</p>}
-                {turns.length === 0 && <p className="col-span-2 text-muted-foreground">{closedDay ? 'Este día está cerrado.' : 'No hay turnos de este servicio en el día elegido.'}</p>}
-                {turns.length === 0 && selectedBarber && selectedService && selectedDate && (
-                  <Button variant="secondary" className="col-span-2" onClick={() => apiClient.post('/api/v1/waitlist', { barberId: selectedBarber, serviceId: selectedService, date: format(selectedDate, 'yyyy-MM-dd') }).then(() => toast({ title: 'Te avisaremos', description: 'Quedaste en la lista de espera de este día.' })).catch((error) => toast({ title: 'No se pudo anotar la espera', description: error instanceof Error ? error.message : 'Inténtalo de nuevo.', variant: 'destructive' }))}>Avisarme si se libera</Button>
-                )}
-              </div>
-            </div>
+            <TurnPicker date={selectedDate} calendar={<Calendar mode="single" selected={selectedDate} onSelect={(date) => { setSelectedDate(date); setSelectedTurn(null); }} className="rounded-lg border bg-background" disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))} />}>
+              {turns.length > 0 && (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2">
+                  {turns.map((turn) => (
+                    <Button key={turn.id} type="button" aria-pressed={selectedTurn?.id === turn.id} className="h-auto min-h-10 whitespace-normal px-2 text-sm tabular-nums" variant={selectedTurn?.id === turn.id ? 'default' : 'outline'} onClick={() => setSelectedTurn(turn)}>
+                      {turn.start}{turn.isExtra ? ' · extra' : ''}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {depositAmount > 0 && <p className="text-sm text-muted-foreground">Esta reserva pide un abono de {formatCop(depositAmount)} para apartar la cita. El salón lo confirma.</p>}
+              {turns.length === 0 && <p className="text-sm text-muted-foreground">{closedDay ? 'Este día está cerrado.' : 'No hay turnos de este servicio en el día elegido.'}</p>}
+              {turns.length === 0 && selectedBarber && selectedService && selectedDate && (
+                <Button variant="secondary" className="h-10 text-sm" onClick={() => apiClient.post('/api/v1/waitlist', { barberId: selectedBarber, serviceId: selectedService, date: format(selectedDate, 'yyyy-MM-dd') }).then(() => toast({ title: 'Te avisaremos', description: 'Quedaste en la lista de espera de este día.' })).catch((error) => toast({ title: 'No se pudo anotar la espera', description: error instanceof Error ? error.message : 'Inténtalo de nuevo.', variant: 'destructive' }))}>Avisarme si se libera</Button>
+              )}
+            </TurnPicker>
           )}
-          {step === 'confirm' && (
-            <div className="space-y-4">
-              <div className="rounded-lg border p-4"><h3 className="mb-2 font-semibold">Barbero</h3><p className="text-muted-foreground">{barber?.name}</p></div>
-              <div className="rounded-lg border p-4"><h3 className="mb-2 font-semibold">Servicio</h3><p className="text-muted-foreground">{chosen?.name} · {chosen ? formatCop(chosen.price) : ''} · {chosen?.durationMinutes} min</p></div>
-              <div className="rounded-lg border p-4"><h3 className="mb-2 font-semibold">Turno</h3><p className="text-muted-foreground">{selectedDate?.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })} · {selectedTurn?.start} a {selectedTurn?.end}</p></div>
-            </div>
-          )}
+          {step === 'confirm' && <BookingSummary barber={barber?.name} service={chosen} date={selectedDate} turn={selectedTurn} />}
       </StepWizard>
     </div>
   );
