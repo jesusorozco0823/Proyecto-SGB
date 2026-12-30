@@ -14,7 +14,7 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Menu, User, LogOut } from "lucide-react";
 import Link from "next/link";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
 import SidebarContent from "./sidebar-content";
 
@@ -46,8 +46,12 @@ export default function Header() {
                             <span className="sr-only">Alternar menú de navegación</span>
                         </Button>
                     </SheetTrigger>
-                    <SheetContent side="left" className="w-[min(280px,85vw)] overflow-y-auto p-0 pt-8">
-                        <SidebarContent onNavigate={() => setMenuOpen(false)} />
+                    <SheetContent side="left" className="flex h-dvh max-h-dvh w-[min(280px,85vw)] flex-col gap-0 overflow-hidden p-0 pt-8">
+                        <SheetTitle className="sr-only">Menú de navegación</SheetTitle>
+                        <SheetDescription className="sr-only">Enlaces del panel</SheetDescription>
+                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                            <SidebarContent onNavigate={() => setMenuOpen(false)} />
+                        </div>
                     </SheetContent>
                 </Sheet>
             </div>
