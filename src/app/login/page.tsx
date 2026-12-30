@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api-client';
-import { Loader2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { MfaPrompt } from '@/components/auth/mfa-prompt';
 import { RecoverPassword } from '@/components/auth/recover-password';
 import { RecoveryCodes } from '@/components/auth/recovery-codes';
@@ -112,7 +112,16 @@ export default function AuthPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
     <div className="flex items-center justify-between gap-3 px-4 py-3">
-      <Link href="/" className="font-headline text-lg font-bold">SGB Barberías</Link>
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <Link
+          href="/"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          Volver
+        </Link>
+        <Link href="/" className="truncate font-headline text-lg font-bold">SGB Barberías</Link>
+      </div>
       <ThemeToggle />
     </div>
     <div className="flex flex-1 items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -197,17 +206,25 @@ export default function AuthPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password-login">Contraseña</Label>
-                  <div className="flex gap-2">
+                  <div className="relative">
                     <Input
                       id="password-login"
                       type={showLoginPassword ? 'text' : 'password'}
+                      className="pr-10"
                       value={passwordLogin}
                       onChange={(e) => setPasswordLogin(e.target.value)}
                       disabled={isLoading}
                     />
-                    <Button type="button" variant="outline" className="shrink-0" aria-pressed={showLoginPassword} onClick={() => setShowLoginPassword((current) => !current)}>
-                      {showLoginPassword ? 'Ocultar' : 'Mostrar'}
-                    </Button>
+                    <button
+                      type="button"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={showLoginPassword ? 'Ocultar' : 'Mostrar'}
+                      aria-pressed={showLoginPassword}
+                      disabled={isLoading}
+                      onClick={() => setShowLoginPassword((current) => !current)}
+                    >
+                      {showLoginPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+                    </button>
                   </div>
                 </div>
                 {loginError && <p role="alert" className="text-sm text-destructive">{loginError}</p>}
@@ -269,17 +286,25 @@ export default function AuthPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password-signup">Contraseña</Label>
-                  <div className="flex gap-2">
+                  <div className="relative">
                     <Input
                       id="password-signup"
                       type={showSignupPassword ? 'text' : 'password'}
+                      className="pr-10"
                       value={passwordSignup}
                       onChange={(e) => setPasswordSignup(e.target.value)}
                       disabled={isLoading}
                     />
-                    <Button type="button" variant="outline" className="shrink-0" aria-pressed={showSignupPassword} onClick={() => setShowSignupPassword((current) => !current)}>
-                      {showSignupPassword ? 'Ocultar' : 'Mostrar'}
-                    </Button>
+                    <button
+                      type="button"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={showSignupPassword ? 'Ocultar' : 'Mostrar'}
+                      aria-pressed={showSignupPassword}
+                      disabled={isLoading}
+                      onClick={() => setShowSignupPassword((current) => !current)}
+                    >
+                      {showSignupPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+                    </button>
                   </div>
                 </div>
                 {signupError && <p role="alert" className="text-sm text-destructive">{signupError}</p>}

@@ -9,7 +9,7 @@ export function SiteFooter() {
   const today = bogotaDate({ day: "numeric", month: "long", year: "numeric" });
 
   return (
-    <footer className="border-t bg-card px-4 py-10 text-sm text-muted-foreground">
+    <footer className="border-t border-border bg-background px-4 py-10 text-sm text-muted-foreground">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
           <p className="font-headline text-base font-semibold text-foreground">SGB Barberías</p>
