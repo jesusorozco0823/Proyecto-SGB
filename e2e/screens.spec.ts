@@ -509,3 +509,68 @@ test('los turnos del día se pueden quitar y el mes muestra los totales primero'
   await expect(page.getByRole('table', { name: 'Cada recorte' }).getByText('Ana Gómez')).toBeVisible();
   await expect(page.getByRole('main').getByRole('heading').nth(1)).toHaveText('Plata del mes');
 });
+
+test('el crédito separa los pedidos por estado y aprueba el cupo desde el detalle', async ({ page }) => {
+  await mockSession(page, adminUser);
+  const base = { barberId: 'b1', barberName: barber.name, kind: 'owed', note: null, measure: null, limitCuts: null, limitAmount: null, usedCuts: 0, usedAmount: 0, chargeable: [] };
+  const requests: Record<string, unknown>[] = [
+    { ...base, id: 'c1', clientName: 'Ana Gómez', status: 'pending_admin' },
+    { ...base, id: 'c2', clientName: 'Sara Díaz', status: 'pending_admin' },
+  ];
+  let decision: unknown = null;
+  await page.route('**/api/v1/credits', (route) => fulfill(route, { barbers: [], requests }));
+  await page.route('**/api/v1/credits/c2/decide', (route) => {
+    decision = route.request().postDataJSON();
+    requests[1] = { ...requests[1], status: 'active', measure: 'budget', limitAmount: 50000, chargeable: [{ id: 'a1', service: service.name, when: '2026-12-10T15:00:00Z', price: 25000 }] };
+    return fulfill(route, {});
+  });
+  await page.goto('/dashboard/credits');
+
+  await expect(page.getByRole('tab', { name: 'Pendientes (2)' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: /Sara Díaz/ }).click();
+  await page.getByRole('button', { name: 'Presupuesto' }).click();
+  await page.getByLabel('Presupuesto en pesos').fill('50000');
+  await page.getByRole('button', { name: 'Aprobar cupo' }).click();
+  await expect(page.getByRole('tab', { name: 'Pendientes (1)' })).toBeVisible();
+  expect(decision).toEqual({ answer: 'approved', kind: 'owed', measure: 'budget', limit: 50000 });
+  await page.getByRole('tab', { name: 'Activos (1)' }).click();
+  await expect(page.getByRole('button', { name: 'Cargar' })).toBeEnabled();
+  await page.getByRole('tab', { name: 'Cerrados (0)' }).click();
+  await expect(page.getByText('No hay pedidos en este estado.')).toBeVisible();
+});
+
+test('pedidos e inventario se filtran en tablas compactas', async ({ page }) => {
+  await mockSession(page, adminUser);
+  const order = { id: 'o1', userId: client.id, items: [], total: 18000, status: 'pending', paymentStatus: 'pending', createdAt: '2026-12-10T15:00:00Z', user: { id: client.id, displayName: client.displayName } };
+  await page.route('**/api/v1/orders', (route) => fulfill(route, [order]));
+  await page.route('**/api/v1/orders/o1/status', (route) => fulfill(route, { ...order, status: 'shipped' }));
+  await page.goto('/dashboard/orders');
+  await page.getByRole('combobox', { name: 'Estado del pedido de Ana Gómez' }).click();
+  await page.getByRole('option', { name: 'Enviado' }).click();
+  await expect(page.getByRole('combobox', { name: 'Estado del pedido de Ana Gómez' })).toHaveText('Enviado');
+  await page.getByRole('button', { name: 'Pendientes' }).click();
+  await expect(page.getByText('Ningún pedido coincide con ese filtro.')).toBeVisible();
+
+  const product = { imageUrl: 'https://placehold.co/100x100.png', price: 20000 };
+  await page.route('**/api/v1/inventory', (route) => fulfill(route, [{ ...product, id: 'p1', name: 'Cera', sku: 'C-1', stock: 50 }, { ...product, id: 'p2', name: 'Gel', sku: 'G-1', stock: 0 }]));
+  await page.goto('/dashboard/inventory');
+  await expect(page.getByRole('cell', { name: '50 en stock' })).toBeVisible();
+  await page.getByRole('button', { name: 'Agotados' }).click();
+  await expect(page.getByRole('cell', { name: '0 en stock', exact: true })).toBeVisible();
+  await expect(page.getByText('C-1')).toHaveCount(0);
+});
+
+test('la caja muestra los totales del rango y recalcula el corte', async ({ page }) => {
+  await mockSession(page, adminUser);
+  const ranges: string[] = [];
+  await page.route('**/api/v1/cash-cut?*', (route) => {
+    ranges.push(new URL(route.request().url()).searchParams.get('from') ?? '');
+    return fulfill(route, { serviceTotal: 100000, commission: 40000, productTotal: 20000, completedServices: 4, services: [{ name: service.name, count: 4, total: 100000 }] });
+  });
+  await page.route('**/api/v1/stats/trend?*', (route) => fulfill(route, { days: 7, points: [{ date: '2026-12-10', income: 100000, appointments: 4 }] }));
+  await page.goto('/dashboard/cash');
+  await expect(page.getByText('Servicios completados', { exact: true })).toBeVisible();
+  await page.getByLabel('Desde').fill('2026-11-01');
+  await page.getByRole('button', { name: 'Calcular corte' }).click();
+  await expect.poll(() => ranges).toContain('2026-11-01');
+});

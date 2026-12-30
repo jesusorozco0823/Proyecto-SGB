@@ -2,10 +2,10 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { Card, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { CompactList, type CompactColumn } from "@/components/ui/compact-list";
+import { FilterBar, FilterChips, FilterSearch } from "@/components/ui/filter-bar";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { PlusCircle } from "lucide-react";
 import Image from "next/image";
 import type { InventoryItem } from '@/lib/types';
@@ -79,62 +79,77 @@ export default function InventoryPage() {
     }
   };
 
+  const visible = inventory.filter((item) => {
+    const text = `${item.name} ${item.sku}`.toLowerCase();
+    const matchesQuery = !query.trim() || text.includes(query.trim().toLowerCase());
+    const stock = item.stock ?? 0;
+    const matchesStock = stockFilter === 'all' || (stockFilter === 'out' ? stock === 0 : stock > 0 && stock < 20);
+    return matchesQuery && matchesStock;
+  });
+
+  const columns: CompactColumn<InventoryItem>[] = [
+    {
+      id: 'name',
+      header: 'Producto',
+      width: 'minmax(0,2fr)',
+      hideLabelOnMobile: true,
+      cell: (item) => (
+        <div className="flex items-center gap-3">
+          <Image alt={item.name} className="h-10 w-10 shrink-0 rounded-md object-cover" height="40" src={item.imageUrl} width="40" />
+          <span className="min-w-0 font-medium">{item.name}</span>
+        </div>
+      ),
+    },
+    { id: 'sku', header: 'SKU', cell: (item) => <span className="text-muted-foreground">{item.sku}</span> },
+    { id: 'price', header: 'Precio', width: '7rem', cell: (item) => <span className="tabular-nums">{formatCop(item.price)}</span> },
+    { id: 'stock', header: 'Stock', width: '8rem', cell: (item) => <StatusBadge className="whitespace-nowrap" tone={(item.stock ?? 0) < 20 ? 'negative' : 'neutral'} label={`${item.stock ?? 0} en stock`} /> },
+    {
+      id: 'actions',
+      header: 'Acciones',
+      width: '11rem',
+      align: 'right',
+      hideLabelOnMobile: true,
+      cell: (item) => (
+        <div className="flex justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={() => setEditingProduct(item)}>Editar</Button>
+          <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => setDeletingProduct(item)}>Eliminar</Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-              <h1 className="text-3xl font-bold font-headline">Gestión de Inventario</h1>
-              <p className="text-muted-foreground">Controla y gestiona el stock de tus productos.</p>
+              <h1 className="text-2xl font-bold font-headline sm:text-3xl">Gestión de Inventario</h1>
+              <p className="text-sm text-muted-foreground sm:text-base">Controla y gestiona el stock de tus productos.</p>
           </div>
-          <Button onClick={() => setIsAddDialogOpen(true)}>
-              <PlusCircle className="mr-2 h-4 w-4" />
+          <Button className="h-10 text-sm" onClick={() => setIsAddDialogOpen(true)}>
+              <PlusCircle className="h-4 w-4" />
               Añadir Producto
           </Button>
         </div>
-        <div className="flex flex-col gap-3 rounded-2xl border bg-card p-3 sm:flex-row sm:items-center">
-          <Input className="h-10 rounded-full" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar producto o SKU" aria-label="Buscar producto" />
-          <div className="flex flex-wrap gap-2">
-            {([['all', 'Todos'], ['low', 'Stock bajo'], ['out', 'Agotados']] as const).map(([value, label]) => (
-              <Button key={value} type="button" variant={stockFilter === value ? 'default' : 'outline'} className="h-10 rounded-full px-4" onClick={() => setStockFilter(value)}>{label}</Button>
-            ))}
-          </div>
-        </div>
-        <div className="mx-auto w-full max-w-3xl space-y-3">
-          {inventory.filter((item) => {
-            const text = `${item.name} ${item.sku}`.toLowerCase();
-            const matchesQuery = !query.trim() || text.includes(query.trim().toLowerCase());
-            const stock = item.stock ?? 0;
-            const matchesStock = stockFilter === 'all' || (stockFilter === 'out' ? stock === 0 : stock > 0 && stock < 20);
-            return matchesQuery && matchesStock;
-          }).map((item) => (
-            <Card key={item.id}>
-              <CardHeader className="flex flex-row items-center gap-3 space-y-0">
-                <Image alt={item.name} className="h-14 w-14 rounded-lg object-cover" height="56" src={item.imageUrl} width="56" />
-                <div className="min-w-0 flex-1">
-                  <CardTitle className="text-lg">{item.name}</CardTitle>
-                  <p className="text-sm text-muted-foreground">{item.sku} · {formatCop(item.price)}</p>
-                </div>
-                <Badge variant={(item.stock ?? 0) < 20 ? "destructive" : "outline"}>{item.stock ?? 0} en stock</Badge>
-              </CardHeader>
-              <CardFooter className="bg-secondary/50 p-4">
-                <div className="flex w-full gap-2">
-                  <Button variant="outline" className="flex-1" onClick={() => setEditingProduct(item)}>Editar</Button>
-                  <Button variant="outline" className="flex-1 text-destructive" onClick={() => setDeletingProduct(item)}>Eliminar</Button>
-                </div>
-              </CardFooter>
-            </Card>
-          ))}
-          {inventory.length > 0 && inventory.every((item) => {
-            const text = `${item.name} ${item.sku}`.toLowerCase();
-            const matchesQuery = !query.trim() || text.includes(query.trim().toLowerCase());
-            const stock = item.stock ?? 0;
-            const matchesStock = stockFilter === 'all' || (stockFilter === 'out' ? stock === 0 : stock > 0 && stock < 20);
-            return !(matchesQuery && matchesStock);
-          }) && (
-            <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">Ningún producto coincide con ese filtro.</p>
-          )}
-        </div>
+        <FilterBar>
+          <FilterSearch value={query} onValueChange={setQuery} placeholder="Buscar producto o SKU" label="Buscar producto" />
+          <FilterChips<'all' | 'low' | 'out'>
+            label="Filtrar por stock"
+            value={stockFilter}
+            onValueChange={setStockFilter}
+            options={[{ value: 'all', label: 'Todos' }, { value: 'low', label: 'Stock bajo' }, { value: 'out', label: 'Agotados' }]}
+          />
+        </FilterBar>
+        <CompactList
+          label="Inventario"
+          items={visible}
+          columns={columns}
+          getKey={(item) => item.id}
+          pageSize={12}
+          resetKey={JSON.stringify([query, stockFilter])}
+          tableFrom="xl"
+          empty={inventory.length > 0 ? 'Ningún producto coincide con ese filtro.' : undefined}
+        />
       </div>
 
       <AddProductDialog
