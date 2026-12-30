@@ -2,9 +2,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CompactList, type CompactColumn } from "@/components/ui/compact-list";
+import { FilterBar, FilterSearch } from "@/components/ui/filter-bar";
 import { PlusCircle, ShieldCheck } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import AddAdminDialog from "@/components/add-admin-dialog";
@@ -75,46 +75,64 @@ export default function AdminsPage() {
         }
     };
 
+    const visible = admins.filter((admin) => {
+        const text = `${admin.displayName} ${admin.documentNumber}`.toLowerCase();
+        return !query.trim() || text.includes(query.trim().toLowerCase());
+    });
+
+    const columns: CompactColumn<User>[] = [
+        {
+            id: 'name', header: 'Administrador', width: 'minmax(0,1.6fr)', hideLabelOnMobile: true,
+            cell: (admin) => (
+                <div className="flex items-center gap-3">
+                    <Avatar className="h-9 w-9">
+                        <AvatarImage src={admin.avatarUrl} alt={admin.displayName} />
+                        <AvatarFallback>{admin.displayName.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0 font-medium">{admin.displayName}</span>
+                </div>
+            ),
+        },
+        { id: 'document', header: 'Documento', cell: (admin) => <span className="tabular-nums">{admin.documentNumber}</span> },
+        { id: 'phone', header: 'Celular', cell: (admin) => <span className="tabular-nums">{admin.phone || '—'}</span> },
+        {
+            id: 'actions', header: 'Acciones', width: '11rem', align: 'right', hideLabelOnMobile: true,
+            cell: (admin) => (
+                <div className="flex gap-2 lg:justify-end">
+                    <Button size="sm" variant="outline" className="flex-1 lg:flex-none" onClick={() => setEditingAdmin(admin)}>Editar</Button>
+                    <Button size="sm" variant="outline" className="flex-1 text-destructive lg:flex-none" onClick={() => setDeletingAdmin(admin)}>Eliminar</Button>
+                </div>
+            ),
+        },
+    ];
+
     return (
         <>
-            <div className="space-y-6">
+            <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-3xl font-bold font-headline flex items-center gap-2">
-                            <ShieldCheck className="h-8 w-8" />
+                    <div className="min-w-0">
+                        <h1 className="flex items-center gap-2 text-2xl font-bold font-headline sm:text-3xl">
+                            <ShieldCheck className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
                             Gestionar Administradores
                         </h1>
-                        <p className="text-muted-foreground">Añade, edita o elimina administradores del sistema.</p>
+                        <p className="text-sm text-muted-foreground sm:text-base">Añade, edita o elimina administradores del sistema.</p>
                     </div>
-                    <Button onClick={() => setIsAddAdminDialogOpen(true)}>
-                        <PlusCircle className="mr-2 h-4 w-4" />
+                    <Button className="h-10 text-sm" onClick={() => setIsAddAdminDialogOpen(true)}>
+                        <PlusCircle />
                         Añadir Administrador
                     </Button>
                 </div>
-                <Input className="h-10 max-w-md rounded-full" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nombre o documento" aria-label="Buscar administrador" />
-                <div className="mx-auto w-full max-w-3xl space-y-3">
-                    {admins.filter((admin) => {
-                        const text = `${admin.displayName} ${admin.documentNumber}`.toLowerCase();
-                        return !query.trim() || text.includes(query.trim().toLowerCase());
-                    }).map((admin) => (
-                        <Card key={admin.id}>
-                            <CardHeader className="flex flex-row items-center gap-3 space-y-0">
-                                <Avatar className="h-12 w-12">
-                                    <AvatarImage src={admin.avatarUrl} alt={admin.displayName} />
-                                    <AvatarFallback>{admin.displayName.charAt(0)}</AvatarFallback>
-                                </Avatar>
-                                <div className="min-w-0">
-                                    <CardTitle className="text-lg">{admin.displayName}</CardTitle>
-                                    <p className="text-sm text-muted-foreground">{admin.documentNumber} · {admin.phone}</p>
-                                </div>
-                            </CardHeader>
-                            <CardFooter className="flex gap-2 bg-secondary/50 p-4">
-                                <Button variant="outline" className="flex-1" onClick={() => setEditingAdmin(admin)}>Editar</Button>
-                                <Button variant="outline" className="flex-1 text-destructive" onClick={() => setDeletingAdmin(admin)}>Eliminar</Button>
-                            </CardFooter>
-                        </Card>
-                    ))}
-                </div>
+                <FilterBar>
+                    <FilterSearch value={query} onValueChange={setQuery} placeholder="Buscar por nombre o documento" label="Buscar administrador" />
+                </FilterBar>
+                <CompactList
+                    label="Administradores"
+                    items={visible}
+                    columns={columns}
+                    getKey={(admin) => admin.id}
+                    resetKey={query}
+                    empty={admins.length === 0 ? 'Todavía no hay administradores.' : 'Ningún administrador coincide con esa búsqueda.'}
+                />
             </div>
 
             <AddAdminDialog

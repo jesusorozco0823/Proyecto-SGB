@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { paginate } from '@/lib/pagination';
+import { paginate, type PageSlice } from '@/lib/pagination';
 import { Button } from '@/components/ui/button';
 
 export type CompactColumn<T> = {
@@ -53,6 +53,26 @@ type CompactListProps<T> = {
   tableFrom?: keyof typeof layouts;
 };
 
+function Pager({ label, slice, goTo, className }: { label: string; slice: PageSlice<unknown>; goTo: (page: number) => void; className?: string }) {
+  if (slice.pageCount <= 1) return null;
+  return (
+    <nav aria-label={`Páginas de ${label}`} className={cn('flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2', className)}>
+      <p className="text-sm text-muted-foreground" aria-live="polite">{slice.from}–{slice.to} de {slice.total}</p>
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={slice.page === 1} onClick={() => goTo(slice.page - 1)}>
+          <ChevronLeft />
+          Anterior
+        </Button>
+        <span className="text-sm tabular-nums text-muted-foreground">{slice.page} / {slice.pageCount}</span>
+        <Button type="button" variant="outline" size="sm" disabled={slice.page === slice.pageCount} onClick={() => goTo(slice.page + 1)}>
+          Siguiente
+          <ChevronRight />
+        </Button>
+      </div>
+    </nav>
+  );
+}
+
 export function CompactList<T>({ items, columns, getKey, label, empty, pageSize = 10, resetKey = '', className, tableFrom = 'lg' }: CompactListProps<T>) {
   const [state, setState] = React.useState({ page: 1, resetKey });
   const slice = paginate(items, state.resetKey === resetKey ? state.page : 1, pageSize);
@@ -92,22 +112,32 @@ export function CompactList<T>({ items, columns, getKey, label, empty, pageSize 
           ))}
         </div>
       </div>
-      {slice.pageCount > 1 && (
-        <nav aria-label={`Páginas de ${label}`} className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2">
-          <p className="text-sm text-muted-foreground" aria-live="polite">{slice.from}–{slice.to} de {slice.total}</p>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={slice.page === 1} onClick={() => goTo(slice.page - 1)}>
-              <ChevronLeft />
-              Anterior
-            </Button>
-            <span className="text-sm tabular-nums text-muted-foreground">{slice.page} / {slice.pageCount}</span>
-            <Button type="button" variant="outline" size="sm" disabled={slice.page === slice.pageCount} onClick={() => goTo(slice.page + 1)}>
-              Siguiente
-              <ChevronRight />
-            </Button>
-          </div>
-        </nav>
-      )}
+      <Pager label={label} slice={slice} goTo={goTo} />
+    </div>
+  );
+}
+
+type CompactGridProps<T> = Omit<CompactListProps<T>, 'columns' | 'tableFrom'> & {
+  render: (item: T) => React.ReactNode;
+};
+
+/** Variante en cuadrícula para elementos con texto libre, como opiniones. */
+export function CompactGrid<T>({ items, render, getKey, label, empty, pageSize = 9, resetKey = '', className }: CompactGridProps<T>) {
+  const [state, setState] = React.useState({ page: 1, resetKey });
+  const slice = paginate(items, state.resetKey === resetKey ? state.page : 1, pageSize);
+
+  if (items.length === 0) {
+    return empty ? <div className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">{empty}</div> : null;
+  }
+
+  return (
+    <div className="space-y-3">
+      <ul aria-label={label} className={cn('grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3', className)}>
+        {slice.items.map((item) => (
+          <li key={getKey(item)} className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-4 text-card-foreground">{render(item)}</li>
+        ))}
+      </ul>
+      <Pager label={label} slice={slice} goTo={(page) => setState({ page, resetKey })} className="rounded-lg border bg-card" />
     </div>
   );
 }

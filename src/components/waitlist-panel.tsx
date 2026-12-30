@@ -84,11 +84,11 @@ export function WaitlistPanel({ showBarber, embedded = false, onCountChange }: {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Lista de espera</CardTitle>
+      <CardHeader className="p-4">
+        <CardTitle className="text-lg">Lista de espera</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent>{content}</CardContent>
+      <CardContent className="p-4 pt-0">{content}</CardContent>
     </Card>
   );
 }
