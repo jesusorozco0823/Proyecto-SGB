@@ -41,14 +41,14 @@ export function StepWizard({
   hideBack,
 }: StepWizardProps) {
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-1 overflow-x-auto rounded-full border bg-card p-2">
+    <div className="space-y-3 sm:space-y-4">
+      <ol aria-label="Pasos" className="flex items-start gap-1 rounded-lg border bg-card p-2 sm:flex-wrap sm:items-center">
         {steps.map((step, index) => {
           const Icon = step.icon;
           const done = index < current;
           const active = index === current;
           return (
-            <div key={step.id} className="flex min-w-0 items-center">
+            <li key={step.id} aria-current={active ? 'step' : undefined} className="flex min-w-0 flex-1 flex-col items-center gap-1 sm:flex-none sm:flex-row sm:gap-0">
               <div className={cn(
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2',
                 done && 'border-primary bg-primary text-primary-foreground',
@@ -57,20 +57,20 @@ export function StepWizard({
               )}>
                 {done ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
               </div>
-              <span className={cn('ml-2 hidden truncate text-sm sm:block', (done || active) && 'font-semibold text-foreground', !done && !active && 'text-muted-foreground')}>{step.title}</span>
-              {index < steps.length - 1 && <ChevronRight className="mx-1 hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" />}
-            </div>
+              <span className={cn('max-w-full truncate text-[11px] sm:ml-2 sm:text-sm', (done || active) && 'font-semibold text-foreground', !done && !active && 'text-muted-foreground')}>{step.title}</span>
+              {index < steps.length - 1 && <ChevronRight aria-hidden className="mx-1 hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" />}
+            </li>
           );
         })}
-      </div>
+      </ol>
 
-      <section className="rounded-2xl border bg-card p-6 shadow-sm">
-        <h2 className="font-headline text-xl font-semibold">Paso {current + 1}: {heading}</h2>
+      <section className="rounded-lg border bg-card p-4 shadow-sm sm:p-5">
+        <h2 className="font-headline text-lg font-semibold sm:text-xl">Paso {current + 1}: {heading}</h2>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
-        <div className="mt-6">{children}</div>
+        <div className="mt-4">{children}</div>
       </section>
 
-      <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-4">
+      <div data-wizard-actions className="sticky bottom-2 z-20 flex items-center justify-between gap-3 rounded-lg border bg-card p-2 shadow-md sm:p-3">
         {hideBack || current === 0 ? <span /> : (
           <Button type="button" variant="outline" className="h-11" onClick={onBack} disabled={busy}>{backLabel}</Button>
         )}

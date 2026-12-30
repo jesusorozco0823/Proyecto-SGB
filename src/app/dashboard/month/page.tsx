@@ -6,7 +6,8 @@ import { es } from 'date-fns/locale';
 import { DollarSign, Scissors } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { formatCop } from '@/lib/money';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import { CompactList, type CompactColumn } from '@/components/ui/compact-list';
 import { DailyTrendChart } from '@/components/daily-trend-chart';
 
 type MonthCut = {
@@ -29,6 +30,19 @@ function monthRange() {
   return { from: stamp(from), to: stamp(today), label: format(from, 'MMMM yyyy', { locale: es }) };
 }
 
+const serviceColumns: CompactColumn<MonthCut['services'][number]>[] = [
+  { id: 'name', header: 'Servicio', hideLabelOnMobile: true, cell: (row) => <span className="font-medium">{row.name}</span> },
+  { id: 'count', header: 'Recortes', width: '4.5rem', align: 'right', cell: (row) => <span className="tabular-nums">{row.count}</span> },
+  { id: 'total', header: 'Total', width: '6.5rem', align: 'right', cell: (row) => <span className="font-semibold tabular-nums">{money(row.total)}</span> },
+];
+
+const cutColumns: CompactColumn<MonthCut['cuts'][number]>[] = [
+  { id: 'service', header: 'Servicio', width: 'minmax(0,1.2fr)', hideLabelOnMobile: true, cell: (row) => <span className="font-medium">{row.service}</span> },
+  { id: 'client', header: 'Cliente', cell: (row) => row.client },
+  { id: 'when', header: 'Fecha', width: '9.5rem', cell: (row) => <span className="text-muted-foreground">{format(new Date(row.when), 'd MMM, h:mm a', { locale: es })}</span> },
+  { id: 'price', header: 'Precio', width: '6rem', align: 'right', cell: (row) => <span className="font-semibold tabular-nums">{money(row.price)}</span> },
+];
+
 export default function MonthPage() {
   const [report, setReport] = useState<MonthCut | null>(null);
   const [error, setError] = useState('');
@@ -47,66 +61,43 @@ export default function MonthPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-3xl font-bold font-headline">Recortes de {range.label}</h1>
-        <p className="text-muted-foreground">Lo que ya completaste este mes, en plata y por servicio.</p>
+        <h1 className="text-2xl font-bold font-headline sm:text-3xl">Recortes de {range.label}</h1>
+        <p className="text-sm text-muted-foreground sm:text-base">Lo que ya completaste este mes, en plata y por servicio.</p>
       </div>
-
-      <DailyTrendChart description="Tus citas y el ingreso de tus recortes completados, sin productos." />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         {cards.map((card) => (
-          <Card key={card.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{card.title}</CardTitle>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-primary">
-                <card.icon className="h-4 w-4" />
-              </span>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{card.value}</div>
+          <Card key={card.title} className="flex items-start justify-between gap-2 p-3 last:col-span-2 sm:p-4 sm:last:col-span-1">
+            <div className="min-w-0">
+              <h2 className="text-sm font-medium text-muted-foreground">{card.title}</h2>
+              <p className="text-xl font-bold tabular-nums sm:text-2xl">{card.value}</p>
               {card.title === 'Tu comisión' && report && (
                 <p className="text-xs text-muted-foreground">{report.commissionPercent}% de la plata del mes</p>
               )}
-            </CardContent>
+            </div>
+            <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-primary sm:flex">
+              <card.icon className="h-4 w-4" />
+            </span>
           </Card>
         ))}
       </div>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Por servicio</h2>
-        {report && report.services.length === 0 && (
-          <p className="text-sm text-muted-foreground">Este mes todavía no tienes recortes completados.</p>
-        )}
-        <div className="mx-auto w-full max-w-3xl space-y-3">
-          {(report?.services ?? []).map((service) => (
-            <article key={service.name} className="rounded-2xl border bg-card p-4">
-              <p className="font-medium">{service.name}</p>
-              <p className="mt-2 text-sm text-muted-foreground">{service.count} {service.count === 1 ? 'recorte' : 'recortes'}</p>
-              <p className="mt-1 text-xl font-semibold">{money(service.total)}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section className="min-w-0 space-y-2">
+          <h2 className="text-lg font-semibold">Por servicio</h2>
+          {report && <CompactList label="Por servicio" items={report.services} columns={serviceColumns} getKey={(row) => row.name} pageSize={6} empty="Este mes todavía no tienes recortes completados." />}
+        </section>
+        <section className="min-w-0 space-y-2">
+          <h2 className="text-lg font-semibold">Cada recorte</h2>
+          {report && <CompactList label="Cada recorte" items={report.cuts} columns={cutColumns} getKey={(row) => row.id} pageSize={6} empty="Sin recortes para mostrar." />}
+        </section>
+      </div>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Cada recorte</h2>
-        <div className="mx-auto w-full max-w-3xl space-y-3">
-          {(report?.cuts ?? []).map((cut) => (
-            <article key={cut.id} className="flex items-start justify-between gap-3 rounded-2xl border bg-card p-4">
-              <div>
-                <p className="font-medium">{cut.service}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{cut.client}</p>
-                <p className="text-sm text-muted-foreground">{format(new Date(cut.when), "d 'de' MMMM, h:mm a", { locale: es })}</p>
-              </div>
-              <p className="font-semibold">{money(cut.price)}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+      <DailyTrendChart description="Tus citas y el ingreso de tus recortes completados, sin productos." />
     </div>
   );
 }

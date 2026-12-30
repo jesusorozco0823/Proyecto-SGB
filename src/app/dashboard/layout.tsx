@@ -21,7 +21,7 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
       <Sidebar />
       <div className="flex min-w-0 flex-col">
         <Header />
-        <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden bg-background p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 lg:gap-6 lg:p-6">
+        <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-x-clip bg-background p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 lg:gap-6 lg:p-6">
           <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-1 flex-col gap-4 lg:gap-6">
             {children}
           </div>

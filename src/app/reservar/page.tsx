@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { StepWizard } from '@/components/ui/step-wizard';
 import { apiClient } from '@/lib/api-client';
 import { formatCop } from '@/lib/money';
-import { cn } from '@/lib/utils';
+import { BookingSummary, ServiceChoice, TurnPicker, choiceClass } from '@/components/booking-steps';
 
 type PublicBarber = { id: string; name: string; skills: string[]; rating: number; imageUrl: string };
 type Offering = { id: string; name: string; durationMinutes: number; price: number; description: string | null; isSpecial: boolean };
@@ -100,6 +100,8 @@ export default function PublicBookingPage() {
     { id: 'datetime', title: 'Turno', icon: CalendarIcon },
     { id: 'confirm', title: 'Abono', icon: Check },
   ];
+  const chosen = offerings.find((item) => item.id === selectedService);
+  const barber = barbers.find((item) => item.id === selectedBarber);
   const current = steps.findIndex((item) => item.id === step);
   const identityReady = name.trim().length >= 2 && documentNumber.trim().length >= 5 && phone.trim().length >= 7;
 
@@ -114,9 +116,9 @@ export default function PublicBookingPage() {
           </Button>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-8">
         {bookedAmount !== null ? (
-          <div className="space-y-3 rounded-2xl border bg-card p-6">
+          <div className="mx-auto max-w-2xl space-y-3 rounded-lg border bg-card p-6">
             <h1 className="font-headline text-2xl font-bold">Cita apartada</h1>
             <p className="text-muted-foreground">
               Quedó pendiente un abono de {formatCop(bookedAmount)}. El salón lo confirma cuando lo reciba.
@@ -127,10 +129,10 @@ export default function PublicBookingPage() {
             </Button>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-4">
             <div>
-              <h1 className="font-headline text-3xl font-bold">Reservar sin cuenta</h1>
-              <p className="text-muted-foreground">Sin registro, la cita solo se aparta con el abono del salón.</p>
+              <h1 className="font-headline text-2xl font-bold sm:text-3xl">Reservar sin cuenta</h1>
+              <p className="text-sm text-muted-foreground sm:text-base">Sin registro, la cita solo se aparta con el abono del salón.</p>
             </div>
             <StepWizard
               steps={steps}
@@ -153,12 +155,12 @@ export default function PublicBookingPage() {
               busy={busy}
             >
               {step === 'barber' && (
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {barbers.map((item) => (
-                    <button key={item.id} type="button" onClick={() => { setSelectedBarber(item.id); setSelectedService(null); setSelectedTurn(null); }} className={cn('w-full rounded-2xl border bg-card p-4 text-left', selectedBarber === item.id && 'border-primary ring-2 ring-primary')}>
-                      <div className="flex items-center gap-4">
-                        <Avatar className="h-16 w-16"><AvatarImage src={item.imageUrl} /><AvatarFallback>{item.name.charAt(0)}</AvatarFallback></Avatar>
-                        <div>
+                    <button key={item.id} type="button" aria-pressed={selectedBarber === item.id} onClick={() => { setSelectedBarber(item.id); setSelectedService(null); setSelectedTurn(null); }} className={choiceClass(selectedBarber === item.id)}>
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-14 w-14 shrink-0"><AvatarImage src={item.imageUrl} /><AvatarFallback>{item.name.charAt(0)}</AvatarFallback></Avatar>
+                        <div className="min-w-0 break-words">
                           <p className="font-semibold">{item.name}</p>
                           <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
                             <RatingStars value={item.rating} readOnly size="sm" />
@@ -169,57 +171,57 @@ export default function PublicBookingPage() {
                       </div>
                     </button>
                   ))}
-                  {!catalogLoaded ? <p className="text-muted-foreground">Cargando barberos…</p> : loadError ? <p className="text-sm text-destructive">{loadError}</p> : barbers.length === 0 && <p className="text-muted-foreground">Todavía no hay barberos publicados.</p>}
+                  {!catalogLoaded ? <p className="text-muted-foreground sm:col-span-full">Cargando barberos…</p> : loadError ? <p className="text-sm text-destructive sm:col-span-full">{loadError}</p> : barbers.length === 0 && <p className="text-muted-foreground sm:col-span-full">Todavía no hay barberos publicados.</p>}
                 </div>
               )}
               {step === 'service' && (
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {offerings.map((item) => (
-                    <button key={item.id} type="button" onClick={() => { setSelectedService(item.id); setSelectedTurn(null); }} className={cn('flex w-full items-start justify-between rounded-2xl border bg-card p-4 text-left', selectedService === item.id && 'border-primary ring-2 ring-primary')}>
-                      <span>
-                        <span className="block font-semibold">{item.name}</span>
-                        <span className="block text-sm text-muted-foreground">{item.description || 'Servicio del barbero'}</span>
-                      </span>
-                      <span className="text-right text-sm text-muted-foreground">{formatCop(item.price)} · {item.durationMinutes} min</span>
-                    </button>
+                    <ServiceChoice key={item.id} name={item.name} description={item.description || 'Servicio del barbero'} price={item.price} minutes={item.durationMinutes} selected={selectedService === item.id} onSelect={() => { setSelectedService(item.id); setSelectedTurn(null); }} />
                   ))}
-                  {offerings.length === 0 && <p className="text-muted-foreground">Este barbero todavía no publicó servicios.</p>}
+                  {offerings.length === 0 && <p className="text-muted-foreground md:col-span-full">Este barbero todavía no publicó servicios.</p>}
                 </div>
               )}
               {step === 'datetime' && (
-                <div className="space-y-4">
-                  <Calendar mode="single" selected={selectedDate} onSelect={(date) => { setSelectedDate(date); setSelectedTurn(null); }} className="self-start rounded-md border" disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))} />
-                  <div className="space-y-2">
-                    {turns.map((turn) => (
-                      <Button key={turn.id} type="button" variant={selectedTurn?.id === turn.id ? 'default' : 'outline'} className="h-11 w-full justify-between rounded-2xl" onClick={() => setSelectedTurn(turn)}>
-                        <span>{turn.start} a {turn.end}</span>
-                        {turn.isExtra ? <span>Extra</span> : null}
-                      </Button>
-                    ))}
-                    {turns.length === 0 && <p className="text-sm text-muted-foreground">{closedDay ? 'Este día está cerrado.' : 'No hay turnos de este servicio en el día elegido.'}</p>}
-                  </div>
-                </div>
+                <TurnPicker date={selectedDate} calendar={<Calendar mode="single" selected={selectedDate} onSelect={(date) => { setSelectedDate(date); setSelectedTurn(null); }} className="rounded-lg border bg-background" disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))} />}>
+                  {turns.length > 0 && (
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+                      {turns.map((turn) => (
+                        <Button key={turn.id} type="button" aria-pressed={selectedTurn?.id === turn.id} variant={selectedTurn?.id === turn.id ? 'default' : 'outline'} className="h-auto min-h-10 flex-col gap-0 px-2 py-1.5 text-sm tabular-nums" onClick={() => setSelectedTurn(turn)}>
+                          <span>{turn.start} a {turn.end}</span>
+                          {turn.isExtra ? <span className="text-xs font-normal">Extra</span> : null}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  {turns.length === 0 && <p className="text-sm text-muted-foreground">{closedDay ? 'Este día está cerrado.' : 'No hay turnos de este servicio en el día elegido.'}</p>}
+                </TurnPicker>
               )}
               {step === 'confirm' && (
-                <div className="space-y-4">
-                  {depositAmount > 0 ? (
-                    <p className="text-sm text-muted-foreground">Esta reserva pide un abono de {formatCop(depositAmount)}. Sin ese abono no se aparta el turno. El salón lo confirma cuando lo reciba.</p>
-                  ) : (
-                    <p className="text-sm text-destructive">El salón no tiene un abono configurado. Crea una cuenta para reservar.</p>
-                  )}
-                  <div className="space-y-2">
-                    <Label htmlFor="guest-name">Nombre</Label>
-                    <Input id="guest-name" value={name} onChange={(event) => setName(event.target.value)} />
+                <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_18rem] md:gap-6">
+                  <div className="md:order-2">
+                    <BookingSummary stacked barber={barber?.name} service={chosen} date={selectedDate} turn={selectedTurn} />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="guest-document">Número de documento</Label>
-                    <Input id="guest-document" value={documentNumber} onChange={(event) => setDocumentNumber(event.target.value)} />
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {depositAmount > 0 ? (
+                      <p className="text-sm text-muted-foreground sm:col-span-2">Esta reserva pide un abono de {formatCop(depositAmount)}. Sin ese abono no se aparta el turno. El salón lo confirma cuando lo reciba.</p>
+                    ) : (
+                      <p className="text-sm text-destructive sm:col-span-2">El salón no tiene un abono configurado. Crea una cuenta para reservar.</p>
+                    )}
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor="guest-name">Nombre</Label>
+                      <Input id="guest-name" value={name} onChange={(event) => setName(event.target.value)} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="guest-document">Número de documento</Label>
+                      <Input id="guest-document" value={documentNumber} onChange={(event) => setDocumentNumber(event.target.value)} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="guest-phone">Celular</Label>
+                      <Input id="guest-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+                    </div>
+                    {error && <p className="text-sm text-destructive sm:col-span-2">{error}</p>}
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="guest-phone">Celular</Label>
-                    <Input id="guest-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-                  </div>
-                  {error && <p className="text-sm text-destructive">{error}</p>}
                 </div>
               )}
             </StepWizard>

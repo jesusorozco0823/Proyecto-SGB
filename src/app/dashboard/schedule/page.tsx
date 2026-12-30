@@ -15,7 +15,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { StepWizard } from '@/components/ui/step-wizard';
 import { Modal } from '@/components/ui/modal';
-import { Check, Clock, Hash, Scissors, Sparkles } from 'lucide-react';
+import { Check, Clock, Hash, Plus, Scissors, Sparkles } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { formatCop } from '@/lib/money';
 
@@ -78,6 +79,7 @@ export default function SchedulePage() {
   const [duration, setDuration] = useState('25');
   const [price, setPrice] = useState('20000');
   const [dayOffOpen, setDayOffOpen] = useState(false);
+  const [serviceOpen, setServiceOpen] = useState(false);
   const [dayOff, setDayOff] = useState('');
   const [dayOffReason, setDayOffReason] = useState('');
   const [description, setDescription] = useState('');
@@ -217,6 +219,7 @@ export default function SchedulePage() {
       setIsSpecial(false);
       setSelected((current) => [...current, created.id]);
       loadOfferings();
+      setServiceOpen(false);
       toast({ title: 'Servicio agregado', description: `${created.name} ya está en tu lista.` });
     } catch (error) {
       toast({ title: 'No se pudo crear el servicio', description: error instanceof Error ? error.message : 'Revisa los datos.', variant: 'destructive' });
@@ -246,19 +249,19 @@ export default function SchedulePage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4">
+    <div className="w-full space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-2">
+        <div>
           <h1 className="text-2xl font-bold font-headline sm:text-3xl">Mi horario</h1>
           {weekLoaded === null ? (
             <p className="text-sm text-muted-foreground">Cargando horario…</p>
           ) : weekLoaded ? (
-            <p className="text-sm text-muted-foreground">La semana ya está cargada. Los cambios se hacen en el día que necesites.</p>
+            <p className="text-sm text-muted-foreground">Los cambios se hacen en el día que necesites.</p>
           ) : (
             <p className="text-sm text-muted-foreground">El almuerzo dura {lunchMinutes} minutos y debe caer entre las 11:00 a. m. y las 2:00 p. m.</p>
           )}
         </div>
-        <Button type="button" variant="outline" onClick={() => setDayOffOpen(true)}>Marcar un día libre</Button>
+        <Button type="button" variant="outline" className="h-10 text-sm" onClick={() => setDayOffOpen(true)}>Marcar un día libre</Button>
       </div>
 
       <Modal
@@ -275,24 +278,24 @@ export default function SchedulePage() {
       >
         <div className="space-y-3">
           <div className="space-y-2">
-            <Label>Fecha</Label>
-            <Input type="date" value={dayOff} onChange={(event) => setDayOff(event.target.value)} />
+            <Label htmlFor="day-off-date">Fecha</Label>
+            <Input id="day-off-date" className="sm:w-48" type="date" value={dayOff} onChange={(event) => setDayOff(event.target.value)} />
           </div>
           <div className="space-y-2">
-            <Label>Motivo</Label>
-            <Input value={dayOffReason} onChange={(event) => setDayOffReason(event.target.value)} placeholder="Motivo" />
+            <Label htmlFor="day-off-reason">Motivo</Label>
+            <Input id="day-off-reason" value={dayOffReason} onChange={(event) => setDayOffReason(event.target.value)} placeholder="Motivo" />
           </div>
         </div>
       </Modal>
 
       {weekLoaded && (
-        <Card>
-          <CardHeader>
-            <CardTitle>La semana ya está cargada</CardTitle>
+        <Card className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <CardHeader className="p-0">
+            <CardTitle className="text-lg">La semana ya está cargada</CardTitle>
             <CardDescription>El formulario de horario queda cerrado. Para un día en particular, quita un turno libre o agrega uno nuevo.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full"><Link href="/dashboard/turns">Ver turnos disponibles</Link></Button>
+          <CardContent className="shrink-0 p-0">
+            <Button asChild className="w-full sm:w-auto"><Link href="/dashboard/turns">Ver turnos disponibles</Link></Button>
           </CardContent>
         </Card>
       )}
@@ -312,86 +315,115 @@ export default function SchedulePage() {
         <div className="space-y-4">
           {step.id === 'jornada' && (
             <>
-              <div className="space-y-2">
-                <Label>Alcance</Label>
-                <Select value={scope} onValueChange={(value: 'week' | 'day') => setScope(value)}>
-                  <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="week">Toda la semana (lunes a sábado)</SelectItem>
-                    <SelectItem value="day">Un solo día</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {scope === 'day' && (
-                <div className="space-y-2">
-                  <Label>Día</Label>
-                  <Select value={String(weekday)} onValueChange={(value) => setWeekday(Number(value))}>
-                    <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <div className="space-y-2 sm:w-80">
+                  <Label htmlFor="schedule-scope">Alcance</Label>
+                  <Select value={scope} onValueChange={(value: 'week' | 'day') => setScope(value)}>
+                    <SelectTrigger id="schedule-scope"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {DAYS.map((day) => <SelectItem key={day.id} value={String(day.id)}>{day.label}</SelectItem>)}
+                      <SelectItem value="week">Toda la semana (lunes a sábado)</SelectItem>
+                      <SelectItem value="day">Un solo día</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-              )}
-              <div className="space-y-2">
-                <Label>Apertura</Label>
-                <Select value={open} onValueChange={setOpen}><SelectTrigger className="h-11"><SelectValue /></SelectTrigger><SelectContent>{hours.map((hour) => <SelectItem key={hour} value={hour}>{hour}</SelectItem>)}</SelectContent></Select>
+                {scope === 'day' && (
+                  <div className="space-y-2 sm:w-48">
+                    <Label htmlFor="schedule-day">Día</Label>
+                    <Select value={String(weekday)} onValueChange={(value) => setWeekday(Number(value))}>
+                      <SelectTrigger id="schedule-day"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {DAYS.map((day) => <SelectItem key={day.id} value={String(day.id)}>{day.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </div>
-              <div className="space-y-2">
-                <Label>Cierre</Label>
-                <Select value={close} onValueChange={setClose}><SelectTrigger className="h-11"><SelectValue /></SelectTrigger><SelectContent>{hours.map((hour) => <SelectItem key={`c-${hour}`} value={hour}>{hour}</SelectItem>)}</SelectContent></Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Inicio del almuerzo</Label>
-                <Select value={lunchStart} onValueChange={setLunchStart}><SelectTrigger className="h-11"><SelectValue /></SelectTrigger><SelectContent>{lunchOptions.map((hour) => <SelectItem key={`l-${hour}`} value={hour}>{hour}</SelectItem>)}</SelectContent></Select>
+              <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[repeat(3,10.5rem)]">
+                <div className="space-y-2">
+                  <Label htmlFor="schedule-open">Apertura</Label>
+                  <Select value={open} onValueChange={setOpen}><SelectTrigger id="schedule-open"><SelectValue /></SelectTrigger><SelectContent>{hours.map((hour) => <SelectItem key={hour} value={hour}>{hour}</SelectItem>)}</SelectContent></Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="schedule-close">Cierre</Label>
+                  <Select value={close} onValueChange={setClose}><SelectTrigger id="schedule-close"><SelectValue /></SelectTrigger><SelectContent>{hours.map((hour) => <SelectItem key={`c-${hour}`} value={hour}>{hour}</SelectItem>)}</SelectContent></Select>
+                </div>
+                <div className="col-span-2 space-y-2 sm:col-span-1">
+                  <Label htmlFor="schedule-lunch" className="whitespace-nowrap">Inicio del almuerzo</Label>
+                  <Select value={lunchStart} onValueChange={setLunchStart}><SelectTrigger id="schedule-lunch"><SelectValue /></SelectTrigger><SelectContent>{lunchOptions.map((hour) => <SelectItem key={`l-${hour}`} value={hour}>{hour}</SelectItem>)}</SelectContent></Select>
+                </div>
               </div>
             </>
           )}
 
           {step.id === 'servicios' && (
             <>
-              {offerings.length === 0 && <p className="text-sm text-muted-foreground">Todavía no tienes servicios. Agrega el primero abajo.</p>}
-              {offerings.map((offering) => (
-                <label key={offering.id} className="flex min-h-12 items-start gap-3 rounded-lg border p-3">
-                  <Checkbox className="mt-1" checked={selected.includes(offering.id)} onCheckedChange={() => setSelected((current) => current.includes(offering.id) ? current.filter((id) => id !== offering.id) : [...current, offering.id])} />
-                  <span className="min-w-0">
-                    <span className="block font-medium break-words">{offering.name}</span>
-                    <span className="block text-sm text-muted-foreground">{formatCop(offering.price)} · {offering.durationMinutes} min{offering.isSpecial ? ' · servicio especial' : ''}{offering.description ? ` · ${offering.description}` : ''}</span>
-                  </span>
-                </label>
-              ))}
-              <div className="space-y-3 rounded-lg border p-4">
-                <p className="font-medium">Nuevo servicio</p>
-                <div className="space-y-2"><Label>Nombre</Label><Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Corte clásico" /></div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2"><Label>Minutos</Label><Input type="number" min={1} value={duration} onChange={(event) => setDuration(event.target.value)} /></div>
-                  <div className="space-y-2"><Label>Precio</Label><Input type="number" min={0} value={price} onChange={(event) => setPrice(event.target.value)} /></div>
-                </div>
-                <div className="space-y-2"><Label>Descripción</Label><Textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="El cliente la verá al reservar" /></div>
-                <label className="flex items-center gap-2 text-sm"><Checkbox checked={isSpecial} onCheckedChange={(value) => setIsSpecial(value === true)} />Es un servicio especial</label>
-                <Button type="button" className="w-full" variant="secondary" onClick={handleCreateService}>Agregar servicio</Button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">
+                  {offerings.length === 0 ? 'Todavía no tienes servicios. Agrega el primero.' : `${chosen.length} de ${offerings.length} seleccionados`}
+                </p>
+                <Button type="button" variant="outline" className="h-10 text-sm" onClick={() => setServiceOpen(true)}><Plus />Nuevo servicio</Button>
               </div>
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                {offerings.map((offering) => (
+                  <label key={offering.id} className={cn('flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border bg-background p-3 hover:border-primary', selected.includes(offering.id) && 'border-primary bg-secondary')}>
+                    <Checkbox className="mt-1" checked={selected.includes(offering.id)} onCheckedChange={() => setSelected((current) => current.includes(offering.id) ? current.filter((id) => id !== offering.id) : [...current, offering.id])} />
+                    <span className="min-w-0">
+                      <span className="block font-medium break-words">{offering.name}</span>
+                      <span className="block text-sm text-muted-foreground">{formatCop(offering.price)} · {offering.durationMinutes} min{offering.isSpecial ? ' · servicio especial' : ''}{offering.description ? ` · ${offering.description}` : ''}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <Modal
+                open={serviceOpen}
+                onOpenChange={setServiceOpen}
+                title="Nuevo servicio"
+                description="Queda marcado para este horario."
+                footer={(
+                  <>
+                    <Button type="button" variant="outline" onClick={() => setServiceOpen(false)}>Cancelar</Button>
+                    <Button type="button" onClick={handleCreateService}>Agregar servicio</Button>
+                  </>
+                )}
+              >
+                <div className="space-y-3">
+                  <div className="space-y-2"><Label htmlFor="service-name">Nombre</Label><Input id="service-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Corte clásico" /></div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2"><Label htmlFor="service-minutes">Minutos</Label><Input id="service-minutes" type="number" min={1} value={duration} onChange={(event) => setDuration(event.target.value)} /></div>
+                    <div className="space-y-2"><Label htmlFor="service-price">Precio</Label><Input id="service-price" type="number" min={0} value={price} onChange={(event) => setPrice(event.target.value)} /></div>
+                  </div>
+                  <div className="space-y-2"><Label htmlFor="service-description">Descripción</Label><Textarea id="service-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="El cliente la verá al reservar" /></div>
+                  <label className="flex items-center gap-2 text-sm"><Checkbox checked={isSpecial} onCheckedChange={(value) => setIsSpecial(value === true)} />Es un servicio especial</label>
+                </div>
+              </Modal>
             </>
           )}
 
-          {step.id === 'cantidades' && dedicated.map((offering) => (
-            <div key={offering.id} className="space-y-2">
-              <Label>Turnos de {offering.name}</Label>
-              <p className="text-sm text-muted-foreground">{offering.durationMinutes} minutos cada uno.</p>
-              <Input className="h-11" type="number" min={0} inputMode="numeric" value={counts[offering.id] ?? ''} onChange={(event) => setCounts((current) => ({ ...current, [offering.id]: event.target.value }))} />
+          {step.id === 'cantidades' && (
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              {dedicated.map((offering) => (
+                <div key={offering.id} className="flex items-center justify-between gap-3 rounded-lg border bg-background p-3">
+                  <div className="min-w-0 space-y-1">
+                    <Label htmlFor={`count-${offering.id}`} className="leading-snug">Turnos de {offering.name}</Label>
+                    <p className="text-sm text-muted-foreground">{offering.durationMinutes} minutos cada uno.</p>
+                  </div>
+                  <Input id={`count-${offering.id}`} className="w-24 shrink-0" type="number" min={0} inputMode="numeric" value={counts[offering.id] ?? ''} onChange={(event) => setCounts((current) => ({ ...current, [offering.id]: event.target.value }))} />
+                </div>
+              ))}
             </div>
-          ))}
+          )}
 
           {step.id === 'especiales' && (
             <>
-              {specials.map((offering, index) => {
-                const value = index === 0 ? specialStart : (specialTouched[offering.id] ? specialTimes[offering.id] ?? '' : suggestedStart(offering.id));
-                const extraCount = Math.max(0, Number(counts[offering.id] ?? (needsCounts ? '0' : '1')) - 1);
-                return (
-                  <div key={offering.id} className="space-y-2">
-                    <Label>{index === 0 ? `Hora de ${offering.name}` : `${offering.name} empieza después`}</Label>
-                    {index > 0 && <p className="text-sm text-muted-foreground">Por defecto queda a continuación del especial anterior. Puedes cambiarla.</p>}
-                    <Select
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {specials.map((offering, index) => {
+                  const value = index === 0 ? specialStart : (specialTouched[offering.id] ? specialTimes[offering.id] ?? '' : suggestedStart(offering.id));
+                  const extraCount = Math.max(0, Number(counts[offering.id] ?? (needsCounts ? '0' : '1')) - 1);
+                  return (
+                    <div key={offering.id} className="min-w-0 space-y-2 rounded-lg border bg-background p-3">
+                      <Label htmlFor={`special-${offering.id}`} className="leading-snug">{index === 0 ? `Hora de ${offering.name}` : `${offering.name} empieza después`}</Label>
+                      {index > 0 && <p className="text-sm text-muted-foreground">Por defecto queda a continuación del especial anterior. Puedes cambiarla.</p>}
+                      <Select
                       value={value || undefined}
                       onValueChange={(next) => {
                         if (index === 0) {
@@ -402,14 +434,15 @@ export default function SchedulePage() {
                         setSpecialTimes((current) => ({ ...current, [offering.id]: next }));
                       }}
                     >
-                      <SelectTrigger className="h-11"><SelectValue placeholder="Elige la hora" /></SelectTrigger>
+                      <SelectTrigger id={`special-${offering.id}`} className="sm:w-48"><SelectValue placeholder="Elige la hora" /></SelectTrigger>
                       <SelectContent>{(value && !hours.includes(value) ? [value, ...hours] : hours).map((hour) => <SelectItem key={`${offering.id}-${hour}`} value={hour}>{hour}</SelectItem>)}</SelectContent>
                     </Select>
-                    {!needsCounts && index === 0 && value && <p className="text-sm text-muted-foreground">Los demás turnos de {offering.name} quedan después de esta hora.</p>}
-                    {needsCounts && extraCount > 0 && value && <p className="text-sm text-muted-foreground">{extraCount === 1 ? 'El otro turno' : `Los otros ${extraCount} turnos`} de {offering.name} {extraCount === 1 ? 'queda' : 'quedan'} a continuación de esta hora.</p>}
-                  </div>
-                );
-              })}
+                      {!needsCounts && index === 0 && value && <p className="text-sm text-muted-foreground">Los demás turnos de {offering.name} quedan después de esta hora.</p>}
+                      {needsCounts && extraCount > 0 && value && <p className="text-sm text-muted-foreground">{extraCount === 1 ? 'El otro turno' : `Los otros ${extraCount} turnos`} de {offering.name} {extraCount === 1 ? 'queda' : 'quedan'} a continuación de esta hora.</p>}
+                    </div>
+                  );
+                })}
+              </div>
               {chainNote && <p className="text-sm text-destructive">{chainNote}</p>}
             </>
           )}
@@ -419,25 +452,25 @@ export default function SchedulePage() {
               {preview.suggestions.map((line) => <p key={line} className="text-sm text-muted-foreground">{line}</p>)}
               {preview.turns.length === 0 && preview.needsCounts && <p className="text-sm">Falta indicar la cantidad de cada duración distinta.</p>}
               {preview.needsSpecialTime && <p className="text-sm">Falta la hora del servicio especial.</p>}
-              <ul className="space-y-2">
-                {preview.turns.map((turn, index) => (
-                  <li key={`${turn.start}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
-                    <span>{turn.start} – {turn.end}</span>
-                    <span className="text-muted-foreground">{turn.isExtra ? 'Turno extra · ' : ''}{serviceName(turn.serviceId)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-sm">Salida prevista: {preview.effectiveClose}</p>
               {preview.remainderMinutes > 0 && (
-                <div className="space-y-2">
-                  <Label>Quedan {preview.remainderMinutes} minutos al cierre. ¿Qué servicio va en el turno extra?</Label>
+                <div className="space-y-2 rounded-lg border border-primary/40 bg-secondary p-3">
+                  <Label htmlFor="extra-service" className="block text-sm leading-snug">Quedan {preview.remainderMinutes} minutos al cierre. ¿Qué servicio va en el turno extra?</Label>
                   <Select value={extraServiceId} onValueChange={async (value) => { setExtraServiceId(value); try { await runPreview(value); } catch (error) { toast({ title: 'No se pudo calcular el turno extra', description: error instanceof Error ? error.message : 'Revisa el servicio.', variant: 'destructive' }); } }}>
-                    <SelectTrigger className="h-11"><SelectValue placeholder="Elige el servicio" /></SelectTrigger>
+                    <SelectTrigger id="extra-service" className="sm:w-80"><SelectValue placeholder="Elige el servicio" /></SelectTrigger>
                     <SelectContent>{chosen.map((item) => <SelectItem key={item.id} value={item.id}>{item.name} ({item.durationMinutes} min)</SelectItem>)}</SelectContent>
                   </Select>
                   {preview.extra && <p className="text-sm">El turno va de {preview.extra.start} a {preview.extra.end}. La salida queda a las {preview.extra.departure}.</p>}
                 </div>
               )}
+              <p className="text-sm font-medium">Salida prevista: {preview.effectiveClose}{preview.turns.length > 0 ? ` · ${preview.turns.length} turnos` : ''}</p>
+              <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                {preview.turns.map((turn, index) => (
+                  <li key={`${turn.start}-${index}`} className={cn('min-w-0 rounded-lg border bg-background px-3 py-2 text-sm', turn.isExtra && 'border-primary/40 bg-secondary')}>
+                    <span className="block font-medium tabular-nums">{turn.start} – {turn.end}</span>
+                    <span className="block break-words text-muted-foreground">{turn.isExtra ? 'Turno extra · ' : ''}{serviceName(turn.serviceId)}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {step.id === 'revisar' && !preview && <p className="text-sm text-muted-foreground">Todavía no hay una vista previa.</p>}

@@ -16,6 +16,11 @@ body {
   overflow-x: hidden;
 }
 
+/* Permite que la barra de acciones del asistente quede fija al pie de la ventana. */
+body:has([data-wizard-actions]) {
+  overflow-x: clip;
+}
+
 h1, h2, h3, h4, h5, h6 {
   font-family: 'Poppins', sans-serif;
 }
