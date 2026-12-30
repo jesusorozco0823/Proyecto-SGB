@@ -41,7 +41,7 @@ export class SalonService {
       update: input,
     });
     await writeAudit(actor.id, 'salon.settings', 'default');
-    invalidate('salon:settings', 'cash:');
+    invalidate('salon:settings', 'cash:', 'stats:admin');
     return {
       durationMinutes: saved.durationMinutes,
       depositAmount: decimalToNumber(saved.depositAmount),

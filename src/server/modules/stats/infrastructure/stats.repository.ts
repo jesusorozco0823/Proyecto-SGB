@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { DEFAULT_LOW_STOCK_THRESHOLD } from '@/lib/stock';
 import { decimalToNumber } from '@/server/shared/database/prisma-errors';
 import type { AppointmentSummary, StatsRepository, TrendAppointment, TrendOrder } from '@/server/modules/stats/application/ports';
 
@@ -94,6 +95,11 @@ export class PrismaStatsRepository implements StatsRepository {
 
   countNewClients(from: Date) {
     return this.db.user.count({ where: { role: 'client', createdAt: { gte: from } } });
+  }
+
+  async lowStockThreshold() {
+    const policy = await this.db.lunchPolicy.findUnique({ where: { id: 'default' }, select: { lowStockThreshold: true } });
+    return policy?.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD;
   }
 
   countLowStock(threshold: number) {

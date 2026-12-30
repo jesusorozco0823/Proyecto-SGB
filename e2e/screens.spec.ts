@@ -691,3 +691,27 @@ test('configuración gestiona festivos y el perfil separa la contraseña', async
   await expect(page.getByLabel('Nombre Completo')).toHaveValue('Marta Ruiz');
   await expect(page.getByText('Recomendado para Ti')).toHaveCount(0);
 });
+
+test('inventario usa el umbral de stock bajo configurado', async ({ page }) => {
+  await mockSession(page, adminUser);
+  const product = { imageUrl: 'https://placehold.co/100x100.png', price: 20000 };
+  await page.route('**/api/v1/inventory', (route) => fulfill(route, [
+    { ...product, id: 'p1', name: 'Cera', sku: 'C-1', stock: 30 },
+    { ...product, id: 'p2', name: 'Gel', sku: 'G-1', stock: 31 },
+    { ...product, id: 'p3', name: 'Talco', sku: 'T-1', stock: 0 },
+  ]));
+  await page.route('**/api/v1/salon-settings', (route) => fulfill(route, { lowStockThreshold: 30 }));
+  await page.goto('/dashboard/inventory');
+  await expect(page.getByText('30 en stock')).toHaveClass(/text-destructive/);
+  await expect(page.getByText('0 en stock', { exact: true })).toHaveClass(/text-destructive/);
+  await expect(page.getByText('31 en stock')).not.toHaveClass(/text-destructive/);
+  await page.getByRole('button', { name: 'Stock bajo' }).click();
+  await expect(page.getByText('C-1')).toBeVisible();
+  await expect(page.getByText('G-1')).toHaveCount(0);
+  await expect(page.getByText('T-1')).toHaveCount(0);
+
+  await page.route('**/api/v1/salon-settings', (route) => fulfill(route, { message: 'Error' }, 500));
+  await page.reload();
+  await expect(page.getByText('No se pudo cargar el umbral de stock bajo').first()).toBeVisible();
+  await expect(page.getByText('30 en stock')).not.toHaveClass(/text-destructive/);
+});
