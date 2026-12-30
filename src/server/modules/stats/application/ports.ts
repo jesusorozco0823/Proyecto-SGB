@@ -22,6 +22,7 @@ export interface StatsRepository {
   listTrendAppointments(where: { from: Date; to: Date; barberUserId?: string }): Promise<TrendAppointment[]>;
   listPaidOrders(where: { from: Date; to: Date }): Promise<TrendOrder[]>;
   countNewClients(from: Date): Promise<number>;
+  lowStockThreshold(): Promise<number>;
   countLowStock(threshold: number): Promise<number>;
   countAdmins(): Promise<number>;
   nextAppointment(userId: string, from: Date): Promise<AppointmentSummary | null>;

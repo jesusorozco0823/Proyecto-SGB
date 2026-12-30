@@ -13,8 +13,6 @@ function money(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-const LOW_STOCK = 5;
-
 export class StatsService {
   constructor(private readonly stats: StatsRepository) {}
 
@@ -80,7 +78,7 @@ export class StatsService {
         this.stats.sumCompletedServices({ from: weekStart, to: weekEnd }),
         this.stats.sumActiveOrders({ from: weekStart, to: weekEnd }),
         this.stats.countNewClients(weekStart),
-        this.stats.countLowStock(LOW_STOCK),
+        this.stats.lowStockThreshold().then((threshold) => this.stats.countLowStock(threshold)),
       ]);
       return {
         role: 'admin' as const,

@@ -10,6 +10,7 @@ import { PlusCircle } from "lucide-react";
 import Image from "next/image";
 import type { InventoryItem } from '@/lib/types';
 import { formatCop } from '@/lib/money';
+import { DEFAULT_LOW_STOCK_THRESHOLD, isLowStock, matchesLowStockFilter } from '@/lib/stock';
 import AddProductDialog from '@/components/add-product-dialog';
 import EditProductDialog from '@/components/edit-product-dialog';
 import DeleteProductDialog from '@/components/delete-product-dialog';
@@ -23,6 +24,7 @@ export default function InventoryPage() {
   const [deletingProduct, setDeletingProduct] = useState<InventoryItem | null>(null);
   const [query, setQuery] = useState('');
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
+  const [lowStockThreshold, setLowStockThreshold] = useState(DEFAULT_LOW_STOCK_THRESHOLD);
   const { toast } = useToast();
 
   const loadInventory = async () => {
@@ -30,8 +32,25 @@ export default function InventoryPage() {
   };
 
   useEffect(() => {
-    void loadInventory();
-  }, []);
+    // Se cargan juntos para no mostrar indicadores con un umbral equivocado.
+    Promise.all([
+      apiClient.get<InventoryItem[]>('/api/v1/inventory'),
+      apiClient.get<{ lowStockThreshold?: number }>('/api/v1/salon-settings').then(
+        (settings) => settings.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
+        () => {
+          toast({
+            title: 'No se pudo cargar el umbral de stock bajo',
+            description: `Se usa el valor por defecto de ${DEFAULT_LOW_STOCK_THRESHOLD} unidades.`,
+            variant: 'destructive',
+          });
+          return DEFAULT_LOW_STOCK_THRESHOLD;
+        },
+      ),
+    ]).then(([items, threshold]) => {
+      setLowStockThreshold(threshold);
+      setInventory(items);
+    });
+  }, [toast]);
 
   const handleAddProduct = async (newProductData: Omit<InventoryItem, 'id'>) => {
     await apiClient.post('/api/v1/inventory', newProductData);
@@ -83,7 +102,7 @@ export default function InventoryPage() {
     const text = `${item.name} ${item.sku}`.toLowerCase();
     const matchesQuery = !query.trim() || text.includes(query.trim().toLowerCase());
     const stock = item.stock ?? 0;
-    const matchesStock = stockFilter === 'all' || (stockFilter === 'out' ? stock === 0 : stock > 0 && stock < 20);
+    const matchesStock = stockFilter === 'all' || (stockFilter === 'out' ? stock === 0 : matchesLowStockFilter(stock, lowStockThreshold));
     return matchesQuery && matchesStock;
   });
 
@@ -102,7 +121,7 @@ export default function InventoryPage() {
     },
     { id: 'sku', header: 'SKU', cell: (item) => <span className="text-muted-foreground">{item.sku}</span> },
     { id: 'price', header: 'Precio', width: '7rem', cell: (item) => <span className="tabular-nums">{formatCop(item.price)}</span> },
-    { id: 'stock', header: 'Stock', width: '8rem', cell: (item) => <StatusBadge className="whitespace-nowrap" tone={(item.stock ?? 0) < 20 ? 'negative' : 'neutral'} label={`${item.stock ?? 0} en stock`} /> },
+    { id: 'stock', header: 'Stock', width: '8rem', cell: (item) => <StatusBadge className="whitespace-nowrap" tone={isLowStock(item.stock, lowStockThreshold) ? 'negative' : 'neutral'} label={`${item.stock ?? 0} en stock`} /> },
     {
       id: 'actions',
       header: 'Acciones',
