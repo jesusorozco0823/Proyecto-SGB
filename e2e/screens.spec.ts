@@ -270,3 +270,52 @@ test('el barbero ve el horario y el administrador no puede guardar un barbero a 
   await page.getByRole('dialog').getByRole('button', { name: 'Añadir Barbero' }).click();
   await expect(page.locator('p[role="alert"]')).toHaveText('Completa todos los campos obligatorios.');
 });
+
+test('el administrador edita la semana de cada barbero en una sola lista', async ({ page }) => {
+  const week = { monday: { start: '09:00 AM', end: '06:00 PM' }, tuesday: null, wednesday: null, thursday: null, friday: null, saturday: null, sunday: null };
+  let saved: unknown = null;
+  await mockSession(page, adminUser);
+  await page.route('**/api/v1/salon-hours', (route) => fulfill(route, {
+    lunchMinutes: 60,
+    barbers: [
+      { id: 'b1', name: 'Luis Pérez', imageUrl: '', schedule: week, plans: [{ dayOfWeek: 1, open: '09:00 AM', close: '06:00 PM', lunchStart: '12:00 PM', lunchEnd: '01:00 PM' }] },
+      { id: 'b2', name: 'Sara Díaz', imageUrl: '', schedule: week, plans: [] },
+    ],
+  }));
+  await page.route('**/api/v1/barbers/b1/schedule', (route) => {
+    saved = route.request().postDataJSON();
+    return fulfill(route, saved);
+  });
+
+  await page.goto('/dashboard/hours');
+  await expect(page.getByRole('heading', { level: 1, name: 'Horario' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Lunes' })).toHaveCount(1);
+  await expect(page.getByText('12:00 PM a 01:00 PM')).toBeVisible();
+  await expect(page.getByText(/Turnos:/)).toHaveCount(0);
+
+  const opening = page.getByLabel('Apertura del Lunes');
+  const fits = await opening.evaluate((node: HTMLInputElement) => {
+    const probe = node.cloneNode() as HTMLInputElement;
+    probe.style.cssText = 'position:absolute;width:auto;min-width:0';
+    document.body.appendChild(probe);
+    const natural = probe.getBoundingClientRect().width;
+    probe.remove();
+    return node.getBoundingClientRect().width >= natural && parseFloat(getComputedStyle(node).paddingRight) >= 12;
+  });
+  expect(fits).toBe(true);
+
+  await opening.fill('10:00');
+  await expect(page.getByText('Turnos: 09:00 AM a 06:00 PM')).toBeVisible();
+  await page.getByRole('switch', { name: 'Abre el Martes' }).click();
+
+  await page.getByRole('tab', { name: /Sara Díaz/ }).click();
+  await expect(page.getByLabel('Apertura del Lunes')).toHaveValue('09:00');
+  await page.getByLabel('Buscar barbero').fill('zzz');
+  await expect(page.getByText('Ningún barbero coincide con la búsqueda.')).toBeVisible();
+  await page.getByLabel('Buscar barbero').fill('luis');
+  await expect(page.getByLabel('Apertura del Lunes')).toHaveValue('10:00');
+
+  await page.getByRole('button', { name: 'Guardar horario' }).click();
+  await expect(page.getByText('Horario guardado', { exact: true })).toBeVisible();
+  expect(saved).toEqual({ ...week, monday: { start: '10:00 AM', end: '06:00 PM' }, tuesday: { start: '08:00 AM', end: '05:00 PM' } });
+});
