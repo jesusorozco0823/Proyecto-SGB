@@ -1,0 +1,88 @@
+"use client";
+
+import * as React from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { paginate } from '@/lib/pagination';
+import { Button } from '@/components/ui/button';
+
+export type CompactColumn<T> = {
+  id: string;
+  header: string;
+  cell: (item: T) => React.ReactNode;
+  /** Columna de grid en escritorio, por ejemplo `minmax(0,2fr)` o `10rem`. */
+  width?: string;
+  align?: 'left' | 'right';
+  /** Oculta la etiqueta repetida cuando las filas se apilan en pantallas angostas. */
+  hideLabelOnMobile?: boolean;
+};
+
+type CompactListProps<T> = {
+  items: readonly T[];
+  columns: CompactColumn<T>[];
+  getKey: (item: T) => string;
+  label: string;
+  empty?: React.ReactNode;
+  pageSize?: number;
+  /** Al cambiar este valor se vuelve a la primera página, por ejemplo al filtrar. */
+  resetKey?: string;
+  className?: string;
+};
+
+export function CompactList<T>({ items, columns, getKey, label, empty, pageSize = 10, resetKey = '', className }: CompactListProps<T>) {
+  const [state, setState] = React.useState({ page: 1, resetKey });
+  const slice = paginate(items, state.resetKey === resetKey ? state.page : 1, pageSize);
+  const goTo = (page: number) => setState({ page, resetKey });
+  const template = { '--compact-columns': columns.map((column) => column.width ?? 'minmax(0,1fr)').join(' ') } as React.CSSProperties;
+  const row = 'lg:grid lg:grid-cols-[var(--compact-columns)] lg:items-center lg:gap-4';
+
+  if (items.length === 0) {
+    return empty ? <div className={cn('rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground', className)}>{empty}</div> : null;
+  }
+
+  return (
+    <div className={cn('w-full min-w-0 rounded-lg border bg-card text-card-foreground', className)} style={template}>
+      <div role="table" aria-label={label}>
+        <div role="rowgroup" className="hidden border-b lg:block">
+          <div role="row" className={cn(row, 'px-4 py-2.5 text-sm font-semibold text-muted-foreground')}>
+            {columns.map((column) => (
+              <div key={column.id} role="columnheader" className={cn('min-w-0', column.align === 'right' && 'text-right')}>{column.header}</div>
+            ))}
+          </div>
+        </div>
+        <div role="rowgroup" className="divide-y">
+          {slice.items.map((item) => (
+            <div key={getKey(item)} role="row" className={cn('flex flex-col gap-1.5 px-4 py-3 text-sm lg:min-h-12 lg:py-2', row)}>
+              {columns.map((column) => (
+                <div
+                  key={column.id}
+                  role="cell"
+                  className={cn('flex min-w-0 items-baseline justify-between gap-3 lg:block', column.align === 'right' && 'lg:text-right')}
+                >
+                  <span aria-hidden="true" className={cn('shrink-0 text-muted-foreground lg:hidden', column.hideLabelOnMobile && 'hidden')}>{column.header}</span>
+                  <div className={cn('min-w-0 break-words', column.hideLabelOnMobile ? 'w-full' : 'text-right', column.align === 'right' ? 'lg:text-right' : 'lg:text-left')}>{column.cell(item)}</div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      {slice.pageCount > 1 && (
+        <nav aria-label={`Páginas de ${label}`} className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2">
+          <p className="text-sm text-muted-foreground" aria-live="polite">{slice.from}–{slice.to} de {slice.total}</p>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={slice.page === 1} onClick={() => goTo(slice.page - 1)}>
+              <ChevronLeft />
+              Anterior
+            </Button>
+            <span className="text-sm tabular-nums text-muted-foreground">{slice.page} / {slice.pageCount}</span>
+            <Button type="button" variant="outline" size="sm" disabled={slice.page === slice.pageCount} onClick={() => goTo(slice.page + 1)}>
+              Siguiente
+              <ChevronRight />
+            </Button>
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+}
