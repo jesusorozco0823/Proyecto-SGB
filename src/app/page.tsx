@@ -11,6 +11,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { RatingStars } from "@/components/ui/rating-stars";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SiteFooter } from "@/components/site-footer";
+import { BrandLogo } from "@/components/brand-logo";
 
 type PublicBarber = { id: string; name: string; skills: string[]; rating: number; imageUrl: string };
 type Offering = { id: string; name: string; durationMinutes: number; price: number; description: string | null; isSpecial: boolean };
@@ -79,7 +80,10 @@ export default function LandingPage() {
     <div className="flex min-h-dvh flex-col bg-background">
       <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
-          <Link href="/" className="font-headline text-lg font-bold">SGB Barberías</Link>
+          <Link href="/" aria-label="SGB Barberías" className="inline-flex items-center gap-2 rounded-lg font-headline text-lg font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+            <BrandLogo sizes="96px" className="h-14 lg:h-16" />
+            <span className="hidden -translate-y-0.5 min-[380px]:inline">Barberías</span>
+          </Link>
           <nav className="order-3 -mx-1 flex w-[calc(100%+0.5rem)] gap-x-4 overflow-x-auto whitespace-nowrap px-1 text-sm text-muted-foreground lg:order-none lg:mx-0 lg:w-auto lg:overflow-visible lg:px-0">
             <a href="#barberos" className="inline-flex min-h-9 items-center focus-visible:outline-none focus-visible:underline focus-visible:text-foreground lg:min-h-11 hover:text-foreground">Barberos</a>
             <a href="#servicios" className="inline-flex min-h-9 items-center focus-visible:outline-none focus-visible:underline focus-visible:text-foreground lg:min-h-11 hover:text-foreground">Servicios</a>
@@ -103,7 +107,10 @@ export default function LandingPage() {
         <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 lg:grid-cols-[1.1fr_0.9fr] lg:py-14">
           <div className="space-y-5">
             <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Barbería de barrio, cita a tiempo</p>
-            <h1 className="font-headline text-4xl font-bold leading-tight sm:text-5xl">SGB Barberías</h1>
+            <h1 aria-label="SGB Barberías" className="flex flex-wrap items-center gap-x-3 gap-y-2 font-headline text-2xl font-bold leading-tight min-[380px]:text-3xl sm:gap-x-4 sm:text-5xl">
+              <BrandLogo sizes="(min-width: 640px) 216px, 140px" className="h-24 sm:h-40" />
+              <span className="-translate-y-0.5 sm:-translate-y-1">Barberías</span>
+            </h1>
             <p className="max-w-xl text-lg text-muted-foreground">Cortes, barba y el ritmo del salón en un solo lugar. Reserva tu turno y llega sabiendo quién te atiende.</p>
             <div className="flex flex-wrap gap-3">
               <Button asChild>
@@ -136,7 +143,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="barberos" className="scroll-mt-28 border-t bg-card/40 py-10 lg:scroll-mt-16">
+        <section id="barberos" className="scroll-mt-32 border-t bg-card/40 py-10 lg:scroll-mt-24">
           <div className="mx-auto max-w-6xl space-y-5 px-4">
             <div>
               <h2 className="font-headline text-2xl font-bold sm:text-3xl">Barberos</h2>
@@ -170,7 +177,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="servicios" className="scroll-mt-28 py-10 lg:scroll-mt-16">
+        <section id="servicios" className="scroll-mt-32 py-10 lg:scroll-mt-24">
           <div className="mx-auto max-w-6xl space-y-5 px-4">
             <div>
               <h2 className="font-headline text-2xl font-bold sm:text-3xl">Servicios</h2>
@@ -205,7 +212,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="como-funciona" className="scroll-mt-28 border-y bg-card/40 py-10 lg:scroll-mt-16">
+        <section id="como-funciona" className="scroll-mt-32 border-y bg-card/40 py-10 lg:scroll-mt-24">
           <div className="mx-auto max-w-6xl space-y-5 px-4">
             <h2 className="font-headline text-2xl font-bold sm:text-3xl">Cómo funciona</h2>
             <div className="grid gap-3 md:grid-cols-3">
@@ -222,7 +229,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="opiniones" className="scroll-mt-28 py-10 lg:scroll-mt-16">
+        <section id="opiniones" className="scroll-mt-32 py-10 lg:scroll-mt-24">
           <div className="mx-auto max-w-6xl space-y-5 px-4">
             <div>
               <h2 className="font-headline text-2xl font-bold sm:text-3xl">Opiniones</h2>
@@ -242,7 +249,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="productos" className="scroll-mt-28 border-t bg-card/40 py-10 lg:scroll-mt-16">
+        <section id="productos" className="scroll-mt-32 border-t bg-card/40 py-10 lg:scroll-mt-24">
           <div className="mx-auto max-w-6xl space-y-5 px-4">
             <div>
               <h2 className="font-headline text-2xl font-bold sm:text-3xl">Productos</h2>
